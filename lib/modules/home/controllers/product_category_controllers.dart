@@ -1,0 +1,33 @@
+import 'dart:convert';
+
+import 'package:get/get.dart';
+import 'package:e_commerce_2/data/repository/product_repository.dart';
+import 'package:e_commerce_2/utils/helpers/helper_function.dart';
+import 'package:e_commerce_2/modules/home/models/product_category.dart';
+
+class CategoryController extends GetxController {
+  ProductRepository productRepository = ProductRepository();
+
+  var isLoading = false.obs;
+  RxString selectedCategoryName = "All".obs;
+
+  RxList<ProductCategory> productCategories = <ProductCategory>[].obs;
+
+  getCategories() async {
+
+    productCategories.clear();
+
+    productCategories.add(ProductCategory(name: "All", slug: "all", url: "all"));
+
+    isLoading(true);
+    try {
+      var response = await productRepository.productCategories();
+      isLoading(false);
+
+      productCategories.addAll(categoryFromJson(jsonEncode(response!.body)));
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    }
+  }
+}
