@@ -10,7 +10,7 @@ ThemeData buildAppTheme({bool isDark = false}) {
     seedColor: AppColors.seed,
     primary: AppColors.primary,
     surface: isDark ? AppColors.darkBackground : AppColors.lightBackground,
-    error: AppColors.danger,
+    error: AppColors.text,
     brightness: isDark ? Brightness.dark : Brightness.light,
   );
 

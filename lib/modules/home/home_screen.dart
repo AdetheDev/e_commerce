@@ -5,6 +5,9 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:get/get_core/src/get_main.dart';
 import 'package:get/get_instance/src/extension_instance.dart';
 import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
+import 'package:skeletonizer/skeletonizer.dart';
+import 'package:awesome_bottom_bar/awesome_bottom_bar.dart';
+
 import 'package:e_commerce_2/modules/home/controllers/product_category_controllers.dart';
 import 'package:e_commerce_2/modules/home/controllers/product_list_controller.dart';
 import 'package:e_commerce_2/modules/home/models/product_category.dart';
@@ -12,10 +15,16 @@ import 'package:e_commerce_2/modules/home/models/product_list_response.dart';
 import 'package:e_commerce_2/modules/auth/signin/controllers/user_controller.dart';
 import 'package:e_commerce_2/modules/auth/signin/models/profile_response.dart';
 import 'package:e_commerce_2/widgets/custom_textfield.dart';
-import 'package:skeletonizer/skeletonizer.dart';
-
 import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
+import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
+
+const List<TabItem> _navItems = [
+  TabItem(icon: Icons.home_outlined, title: 'Home'),
+  TabItem(icon: Icons.search_outlined, title: 'Shop'),
+  TabItem(icon: Icons.bookmark_border_outlined, title: 'Order'),
+  TabItem(icon: Icons.person_outline, title: 'Profile'),
+];
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -25,14 +34,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  UserController _userController = Get.put(UserController());
+  final UserController _userController = Get.put(UserController());
+  final ProductListController _productListController = Get.put(ProductListController());
+  final CategoryController _categoryController = Get.put(CategoryController());
+  final HomeScreenController controller = Get.put(HomeScreenController());
   var searchController = TextEditingController();
-
-  ProductListController _productListController = Get.put(
-    ProductListController(),
-  );
-
-  CategoryController _categoryController = Get.put(CategoryController());
 
   @override
   void initState() {
@@ -42,106 +48,119 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
   }
 
-  getUser() async {
+  Future<void> getUser() async {
     LocalStorageHelper storageHelper = LocalStorageHelper();
     var tempUser = await storageHelper.getUser();
   }
 
-  refreshEverything() {
+  void refreshEverything() {
     _categoryController.getCategories();
     _productListController.getAllProducts();
   }
 
   @override
-  Widget build(BuildContext context) {
-    var currentUser = _userController.currentUser.value;
-
-    return Scaffold(
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          buildHeader(currentUser),
-          Obx(
-                () => Column(
-              children: [
-                Column(
-                  children: [
-                    if (_categoryController.isLoading.value)
-                      Row(
-                        children: [
-                          SpinKitCircle(
-                            color: AppColors.primary,
-                            size: 20,
-                          ),
-                        ],
+  Widget _buildHomeTab(ProfileResponse? currentUser) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        buildHeader(currentUser),
+        Obx(
+              () => Column(
+            children: [
+              if (_categoryController.isLoading.value)
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                  child: Row(
+                    children: [
+                      SpinKitCircle(
+                        color: AppColors.primary,
+                        size: 20,
                       ),
-
-                    if (!_categoryController.isLoading.value)
-                      Container(
-                        height: 60.0,
-                        child: ListView.builder(
-                          scrollDirection: Axis.horizontal,
+                    ],
+                  ),
+                ),
+              if (!_categoryController.isLoading.value)
+                SizedBox(
+                  height: 60.0,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _categoryController.productCategories.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      ProductCategory category =
+                      _categoryController.productCategories[index];
+                      return CategoryPillWidget(category);
+                    },
+                  ),
+                ),
+              SizedBox(
+                height: 500,
+                child: RefreshIndicator(
+                  onRefresh: () async => refreshEverything(),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Skeletonizer(
+                        enabled: _productListController.isLoading.value,
+                        child: GridView.builder(
                           shrinkWrap: true,
-                          itemCount:
-                          _categoryController.productCategories.length,
+                          primary: false,
+                          gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 15.0,
+                            crossAxisSpacing: 15.0,
+                            childAspectRatio: 0.60,
+                          ),
+                          itemCount: _productListController.isLoading.value
+                              ? 4
+                              : _productListController.products.length,
                           itemBuilder: (BuildContext context, int index) {
-                            ProductCategory category =
-                            _categoryController.productCategories[index];
+                            if (_productListController.isLoading.value) {
+                              return productItemWidget();
+                            }
 
-                            return CategoryPillWidget(category);
+                            var product = _productListController.products[index];
+                            return productItemWidget(product: product);
                           },
                         ),
                       ),
-                    Container(
-                      height: 500,
-                      child: RefreshIndicator(
-                        onRefresh: () => refreshEverything(),
-                        child: SingleChildScrollView(
-                          physics: AlwaysScrollableScrollPhysics(),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 16.0,
-                            ),
-                            child: Skeletonizer(
-                              enabled: _productListController.isLoading.value,
-                              child: GridView.builder(
-                                shrinkWrap: true,
-                                primary: false,
-                                gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                  mainAxisSpacing: 15.0,
-                                  crossAxisSpacing: 15.0,
-                                  childAspectRatio: 0.60,
-                                ),
-                                itemCount:
-                                _productListController.isLoading.value
-                                    ? 4
-                                    : _productListController.products.length,
-                                itemBuilder: (BuildContext context, int index) {
-                                  if (_productListController.isLoading.value) {
-                                    return productItemWidget();
-                                  }
-
-                                  var product =
-                                  _productListController.products[index];
-
-                                  return productItemWidget(product: product);
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
                     ),
-                  ],
+                  ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      var currentUser = _userController.currentUser.value;
+      final List<Widget> pages = [
+        SingleChildScrollView(child: _buildHomeTab(currentUser)),
+        const Center(child: Text('Shop')),
+        const Center(child: Text('Order')),
+        const Center(child: Text('Profile')),
+      ];
+      return Scaffold(
+        body: IndexedStack(
+          index: controller.currentIndex.value,
+          children: pages,
+        ),
+        bottomNavigationBar: BottomBarDefault(
+          items: _navItems,
+          backgroundColor: Colors.white,
+          color: AppColors.text,
+          colorSelected: AppColors.inkDark,
+          indexSelected: controller.currentIndex.value,
+          onTap: controller.changeTab,
+        ),
+      );
+    });
   }
 
   Container productItemWidget({Products? product}) {
@@ -212,26 +231,17 @@ class _HomeScreenState extends State<HomeScreen> {
     return Container(
       padding: EdgeInsets.fromLTRB(20, 40, 20, 20),
       width: double.infinity,
-      decoration: BoxDecoration(
-        color: AppColors.primary,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(0),
-          topRight: Radius.circular(0),
-          bottomLeft: Radius.circular(30),
-          bottomRight: Radius.circular(30),
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            "Hello, ${currentUser?.firstName}",
-            style: TextStyle(color: Colors.white),
+            "Hi, ${currentUser?.firstName}",
+            style: TextStyle(color: AppColors.text),
           ),
           Text(
-            "Find Your next favourite",
+            "Find something you love",
             style: TextStyle(
-              color: Colors.white,
+              color: AppColors.text,
               fontWeight: FontWeight.w600,
               fontSize: 25,
             ),
@@ -239,12 +249,12 @@ class _HomeScreenState extends State<HomeScreen> {
           SizedBox(height: 18),
           CustomTextField(
             controller: searchController,
-            backgroundColor: AppColors.primary,
-            hintColor: Colors.white,
+            backgroundColor: AppColors.lightBackground,
+            hintColor: AppColors.inkDark,
             prefixIcon: CupertinoIcons.search,
-            prefixIconColor: Colors.white,
+            prefixIconColor: AppColors.inkDark,
             borderRadius: 20,
-            hintText: "Search mascara, serums, perfume...",
+            hintText: "Search products",
           ),
         ],
       ),

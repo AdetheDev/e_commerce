@@ -6,7 +6,7 @@ import 'package:e_commerce_2/modules/splash/splash_screen_binding.dart';
 import 'package:e_commerce_2/modules/auth/signin/signin_screen.dart';
 import 'package:e_commerce_2/modules/auth/signin/signin_binding.dart';
 
-
+import '../modules/home/home_screen.dart';
 
 abstract class AppPages {
   static const initial = Routes.splash;
@@ -20,21 +20,11 @@ abstract class AppPages {
       name: Routes.signin,
       page: () =>  const SigninScreen(),
       binding: SigninBinding(),
-    ),/*
+    ),
     GetPage(
       name: Routes.home,
       page: () => const HomeScreen(),
-      binding: HomeViewBinding(),
+      //binding: HomeViewBinding(),
     ),
-    GetPage(
-      name: Routes.settings,
-      page: () => const SettingsView(),
-      binding: SettingsBindings(),
-    ),
-    GetPage(
-      name: Routes.addItem,
-      page: () => const AddItemView(),
-      binding: AddItemBinding(),
-    ),*/
   ];
 }
