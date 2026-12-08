@@ -1,0 +1,1599 @@
+===== tree =====
+e_commerce_2/
+├── pubspec.yaml                  ← packages, fonts, Dart SDK version
+├── analysis_options.yaml         ← lint rules (flutter_lints)
+├── assets/fonts/poppins/         ← Poppins font files (.ttf)
+├── test/widget_test.dart         ← default Flutter test (out of date)
+└── lib/
+    ├── main.dart                 ← app entry point, global dependencies
+    ├── routes/
+    │   ├── app_routes.dart       ← route NAMES ('/splash', '/signin', '/home')
+    │   └── app_pages.dart        ← route TABLE (name → screen + binding)
+    ├── modules/                  ← one folder per feature
+    │   ├── splash/               ← splash_screen, _binding, _controller
+    │   ├── auth/signin/          ← signin_screen, signin_binding
+    │   │   ├── controllers/      ← signin_controller, user_controller
+    │   │   └── models/           ← signin_request, signin_response, profile_response
+    │   └── home/                 ← home_screen, home_screen_binding
+    │       ├── controllers/      ← home_screen_controller, product_list_controller,
+    │       │                       product_category_controllers
+    │       ├── models/           ← product_list_response, product_category,
+    │       │                       category_list_response
+    │       └── screens/          ← cart, product_details, profile, shop (EMPTY files)
+    ├── data/
+    │   ├── api/api_client.dart   ← single place that talks HTTP
+    │   └── repository/           ← auth_, user_, product_repository
+    ├── utils/
+    │   ├── end_points.dart       ← API base URL + paths
+    │   ├── colors.dart           ← AppColors palette
+    │   ├── theme.dart            ← buildAppTheme() (currently not used)
+    │   ├── formatters.dart       ← money/date helpers (currently not used)
+    │   └── helpers/
+    │       ├── helper_function.dart     ← logItem, logout, showSnackBar, email checks
+    │       └── local_storage_helper.dart← secure storage (token, user)
+    └── widgets/
+        ├── custom_button.dart    ← primary button with loading state
+        ├── custom_textfield.dart ← reusable text field (used in home search)
+        └── bottom_nav.dart       ← fully commented out (old bottom bar)
+===== pubspec_deps =====
+environment:
+  sdk: ^3.13.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  cupertino_icons: ^1.0.8
+  get: ^4.7.3
+  toastification: ^3.2.2
+  get_storage: ^2.1.1
+  flutter_secure_storage: ^11.2.0
+  awesome_bottom_bar: ^1.2.4
+  flutter_spinkit: ^5.2.2
+  shared_preferences: ^2.5.6
+  flutter_rating_bar: ^4.0.1
+  skeletonizer: ^3.0.0
+  dio: ^5.11.1
+===== pubspec_fonts =====
+flutter:
+  uses-material-design: true
+  fonts:
+     - family: poppins
+       fonts:
+         - asset: assets/fonts/poppins/Poppins-Regular.ttf
+         - asset: assets/fonts/poppins/Poppins-Bold.ttf
+           weight: 700
+===== analysis =====
+include: package:flutter_lints/flutter.yaml
+
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - web/**
+    - windows/**
+    - macos/**
+    - linux/**
+===== main_imports =====
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:get_storage/get_storage.dart';
+import 'package:toastification/toastification.dart';
+
+import 'package:e_commerce_2/routes/app_routes.dart';
+import 'package:e_commerce_2/routes/app_pages.dart';
+import 'package:e_commerce_2/data/api/api_client.dart';
+import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
+import 'package:e_commerce_2/modules/auth/signin/controllers/user_controller.dart';
+===== main_fn =====
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await GetStorage.init();
+
+  //Register app wide local dependencies
+  Get.put(ApiClient(appbaseurl: 'https://dummyjson.com/'), permanent: true);
+  Get.put<LocalStorageHelper>(LocalStorageHelper(), permanent: true);
+  Get.put<UserController>(UserController(), permanent: true);
+
+  runApp(e_CommerceApp(
+    initialRoute: Routes.splash,
+    themeMode: ThemeMode.system,
+  ));
+}
+===== main_app =====
+class e_CommerceApp extends StatelessWidget {
+  const e_CommerceApp({
+    super.key,
+    required this.initialRoute,
+    required this.themeMode,
+  });
+
+  final String initialRoute;
+  final ThemeMode themeMode;
+
+  @override
+  Widget build(BuildContext context) {
+    return ToastificationWrapper(
+      child: ToastificationConfigProvider(
+        config: ToastificationConfig(
+          alignment: Alignment.center,
+          itemWidth: 440,
+          animationDuration: Duration(milliseconds: 500),
+          blockBackgroundInteraction: false,
+        ),
+        child: GetMaterialApp(
+          title: 'ShopEase',
+          debugShowCheckedModeBanner: false,
+          theme: ThemeData(),
+          darkTheme: ThemeData(),
+          themeMode: themeMode,
+          initialRoute: initialRoute,
+          getPages: AppPages.pages,
+        ),
+      ),
+    );
+  }
+}
+===== app_routes =====
+abstract class Routes {
+  static const splash = '/splash';
+  static const signin = '/signin';
+  //static const signup = '/signup';
+  static const home = '/home';
+  //static const addItem = '/addItem';
+  //static const settings = '/settings';
+}
+===== app_pages_now =====
+import 'package:get/get.dart';
+
+import 'package:e_commerce_2/routes/app_routes.dart';
+import 'package:e_commerce_2/modules/splash/splash_screen.dart';
+import 'package:e_commerce_2/modules/splash/splash_screen_binding.dart';
+import 'package:e_commerce_2/modules/auth/signin/signin_screen.dart';
+import 'package:e_commerce_2/modules/auth/signin/signin_binding.dart';
+
+import '../modules/home/home_screen.dart';
+
+abstract class AppPages {
+  static const initial = Routes.splash;
+  static final pages = <GetPage>[
+    GetPage(
+      name: Routes.splash,
+      page: () => const SplashScreen(),
+      binding: SplashScreenBinding(),
+    ),
+    GetPage(
+      name: Routes.signin,
+      page: () =>  const SigninScreen(),
+      binding: SigninBinding(),
+    ),
+    GetPage(
+      name: Routes.home,
+      page: () => const HomeScreen(),
+      //binding: HomeViewBinding(),
+    ),
+  ];
+}
+===== app_pages_before =====
+import 'package:e_commerce_2/modules/auth/signin/signin_binding.dart';
+
+// (no import of home_screen.dart)
+
+abstract class AppPages {
+  static const initial = Routes.splash;
+  static final pages = <GetPage>[
+    GetPage(
+      name: Routes.splash,
+      page: () => const SplashScreen(),
+      binding: SplashScreenBinding(),
+    ),
+    GetPage(
+      name: Routes.signin,
+      page: () =>  const SigninScreen(),
+      binding: SigninBinding(),
+    ),/*
+    GetPage(
+      name: Routes.home,
+      page: () => const HomeScreen(),
+      binding: HomeViewBinding(),
+    ),
+    GetPage(
+      name: Routes.settings,
+      page: () => const SettingsView(),
+      binding: SettingsBindings(),
+    ),
+    GetPage(
+      name: Routes.addItem,
+      page: () => const AddItemView(),
+      binding: AddItemBinding(),
+    ),*/
+  ];
+}
+===== app_pages_after =====
+import 'package:e_commerce_2/modules/auth/signin/signin_binding.dart';
+
+import '../modules/home/home_screen.dart';          // ← ADDED
+
+abstract class AppPages {
+  static const initial = Routes.splash;
+  static final pages = <GetPage>[
+    GetPage(
+      name: Routes.splash,
+      page: () => const SplashScreen(),
+      binding: SplashScreenBinding(),
+    ),
+    GetPage(
+      name: Routes.signin,
+      page: () =>  const SigninScreen(),
+      binding: SigninBinding(),
+    ),                                               // ← comment opener removed
+    GetPage(
+      name: Routes.home,
+      page: () => const HomeScreen(),
+      //binding: HomeViewBinding(),                  // ← disabled: class does not exist
+    ),
+                                                     // ← settings & addItem pages DELETED
+  ];
+}
+===== splash_binding =====
+class SplashScreenBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<SplashScreenController>(
+            () => SplashScreenController());
+  }
+}
+===== splash_controller =====
+class SplashScreenController extends GetxController {
+
+  @override
+  void onInit() {
+    super.onInit();
+    _checkAuth();
+  }
+
+  void _checkAuth() async {
+    await Future.delayed( Duration(seconds: 5));
+    Get.offAllNamed(Routes.signin);
+  }
+}
+===== splash_screen =====
+class SplashScreen extends GetView<SplashScreenController> {
+  const SplashScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    // Ensures SplashController is instantiated when SplashView builds
+    controller;
+    return Scaffold(
+      body: Center(
+        child: FlutterLogo(
+          size: 100,
+          style: FlutterLogoStyle.markOnly
+        )
+      ),
+    );
+  }
+}
+===== signin_binding =====
+class SigninBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<AuthRepository>(
+          () => AuthRepository(Get.find<ApiClient>()),
+    );
+    Get.lazyPut<SigninController>(
+          () => SigninController(Get.find<AuthRepository>()),
+    );
+  }
+}
+===== signin_screen_head =====
+class SigninScreen extends GetView<SigninController> {
+  const SigninScreen({super.key});
+
+  Color? get borderColor => null;
+
+  Color? get focusColor => null;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.storefront),
+            SizedBox(width: 8),
+            Text('ShopEase',
+              style: TextStyle(
+                  fontFamily: 'Poppins',
+                  fontWeight: FontWeight.w700,
+                  fontSize: 15
+              ),
+            )
+          ],
+        )
+      ),
+===== signin_screen_form =====
+              Form(
+                key: controller.formKey,
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  child: Center(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Username', ...),
+                        SizedBox(height: 5),
+                        _buildTextField(
+                          textController: controller.usernameController,
+                          hintText: 'Enter your username',
+                          prefixIcon: CupertinoIcons.person,
+                          textCapitalization: TextCapitalization.words,
+                        ),
+                        SizedBox(height: 10),
+                        Text('Password', ...),
+                        const SizedBox(height:5),
+                        _buildTextField(
+                          textController: controller.passwordController,
+                          hintText: 'Enter your password',
+                          prefixIcon: CupertinoIcons.lock_fill,
+                          obscureText: true,
+                          suffixIcon: const Icon(Icons.visibility_outlined),
+                        ),
+                        const SizedBox(height: 10),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: () {
+                              // Navigate to forgot password route
+                            },
+                            child: const Text('Forgot password?', ...),
+                          ),
+                        ),
+                        const SizedBox(height:10),
+                        Obx(
+                            () => CustomButton(
+                              buttonText: 'Log in',
+                              isLoading: controller.isLoading.value,
+                              onTap: handleLogin,
+                            )
+                        )
+                      ],
+                    ),
+                  ),
+                ),
+              )
+===== signin_screen_field =====
+  Widget _buildTextField({
+    required TextEditingController textController,
+    required String hintText,
+    required IconData prefixIcon,
+    TextInputType keyboardType = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    bool obscureText = false,
+    Widget? suffixIcon,
+    String? Function(String?)? validator,
+  }) {
+      return TextFormField(
+        controller: textController,
+        keyboardType: keyboardType,
+        textCapitalization: textCapitalization,
+        obscureText: obscureText,
+        validator: validator,
+        decoration: InputDecoration(
+          hintText: hintText,
+          prefixIcon: Icon(prefixIcon, size: 17),
+          suffixIcon: suffixIcon,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: borderColor ?? AppColors.border),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(14),
+            borderSide: BorderSide(color: focusColor ?? AppColors.inkDark, width: 1.5),
+          ),
+        ),
+      );
+  }
+
+  void handleLogin() {
+    if (controller.formKey.currentState?.validate() ?? false) {
+      controller.login();
+    }
+  }
+===== signin_controller_fields =====
+class SigninController  extends GetxController{
+  final AuthRepository _authRepository = Get.find<AuthRepository>();
+  final LocalStorageHelper _storageHelper = Get.find<LocalStorageHelper>();
+  final UserController userController = Get.find<UserController>();
+
+  final formKey = GlobalKey<FormState>();
+  final usernameController = TextEditingController();
+  final passwordController = TextEditingController();
+  final isLoading = false.obs;
+
+  new(AuthRepository find);
+
+  @override
+  void onClose() {
+    usernameController.dispose();
+    passwordController.dispose();
+    super.onClose();
+  }
+===== signin_controller_login =====
+  Future<void> login() async {
+    if (formKey.currentState?.validate() != true) return;
+
+    final username = usernameController.text.trim();
+    final password = passwordController.text.trim();
+
+    isLoading.value = true;
+    try {
+      final loginRequest = SigninRequest(
+      username: username,
+      password: password,
+    );
+
+    final response = await _authRepository.signIn(loginRequest);
+    final responseData = response?.body;
+
+    if (responseData == null) {
+      throw Exception('Empty response from server');
+    }
+
+    final signinResponse = SigninResponse.fromJson(responseData);
+    final token = signinResponse.accessToken;
+
+    if (token == null || token.isEmpty) {
+      throw Exception('Authentication token missing');
+    }
+
+    await _storageHelper.setAccessToken(token);
+    await userController.getUserProfile();
+
+    clearFields();
+    Get.offAllNamed(Routes.home);
+    } catch (e, stackTrace) {
+      debugPrint('Login error: $e');
+      debugPrintStack(stackTrace: stackTrace);
+      logItem('We are getting error: $e');
+      showSnackBar(
+      title: 'Error',
+      message: e.toString(),
+      type: ToastificationType.error,
+    );
+  } finally {
+    isLoading.value = false;
+  }
+  }
+
+  void clearFields() {
+    usernameController.clear();
+    passwordController.clear();
+  }
+===== user_controller =====
+class UserController extends GetxController {
+  final UserRepository _userRepo = UserRepository();
+  LocalStorageHelper _storageHelper = LocalStorageHelper();
+  var isLoading = false.obs;
+
+  Rx<ProfileResponse?> currentUser = ProfileResponse().obs;
+
+  Future<ProfileResponse?> getUserProfile({bool? useLocal = false}) async {
+    try {
+
+      if(useLocal!){
+        currentUser.value = await _storageHelper.getUser();
+
+        if(currentUser.value != null) return currentUser.value;
+      }
+
+      isLoading(true);
+      var response = await _userRepo.userProfile();
+      isLoading(false);
+
+      ProfileResponse profile = ProfileResponse.fromJson(response?.body);
+      _storageHelper.setUser(profile);
+
+      return profile;
+    } catch (e) {
+      isLoading(false);
+      showSnackBar(title: "Error", message: e.toString());
+      return null;
+    }
+  }
+}
+===== model_pattern =====
+class SigninRequest {
+  // 1. Public constructor with optional named parameters → copied to private fields
+  SigninRequest({
+    String? username,
+    String? password,}){
+    _username = username;
+    _password = password;
+  }
+
+  // 2. Named constructor that builds the object from decoded JSON (a Map)
+  SigninRequest.fromJson(dynamic json) {
+    _username = json['username'];
+    _password = json['password'];
+  }
+
+  // 3. Private fields (the underscore makes them private to this file)
+  String? _username;
+  String? _password;
+
+  // 4. copyWith: returns a NEW object, replacing only the values you pass
+  SigninRequest copyWith({  String? username,
+    String? password,
+  }) => SigninRequest(  username: username ?? _username,
+    password: password ?? _password,
+  );
+
+  // 5. Read-only getters
+  String? get username => _username;
+  String? get password => _password;
+
+  // 6. toJson: turns the object back into a Map for sending / storing
+  Map<String, dynamic> toJson() {
+    final map = <String, dynamic>{};
+    map['username'] = _username;
+    map['password'] = _password;
+    return map;
+  }
+}
+===== signin_response_fromjson =====
+  SigninResponse.fromJson(dynamic json) {
+    _accessToken = json['accessToken'];
+    _refreshToken = json['refreshToken'];
+    _id = json['id'];
+    _username = json['username'];
+    _email = json['email'];
+    _firstName = json['firstName'];
+    _lastName = json['lastName'];
+    _gender = json['gender'];
+    _image = json['image'];
+  }
+===== profile_nested =====
+  ProfileResponse.fromJson(dynamic json) {
+    _id = json['id'];
+    _firstName = json['firstName'];
+    ...
+    _hair = json['hair'] != null ? Hair.fromJson(json['hair']) : null;
+    _address = json['address'] != null ? Address.fromJson(json['address']) : null;
+    _bank = json['bank'] != null ? Bank.fromJson(json['bank']) : null;
+    _company = json['company'] != null ? Company.fromJson(json['company']) : null;
+    _crypto = json['crypto'] != null ? Crypto.fromJson(json['crypto']) : null;
+    _role = json['role'];
+  }
+===== api_client_head =====
+class ApiClient extends GetConnect implements GetxService {
+  final LocalStorageHelper localStorageHelper = LocalStorageHelper();
+
+  ApiClient({required String appbaseurl}) {
+    baseUrl = appbaseurl;
+    timeout = const Duration(seconds: 30);
+    maxAuthRetries = 1;
+
+    logItem(baseUrl, title: "My Base Url");
+  }
+
+  Future<Map<String, String>> _buildHeaders({bool withAuth = true}) async {
+    final token = await localStorageHelper.getAccessToken();
+
+    final headers = <String, String>{
+      'Content-Type': 'application/json; charset=UTF-8'
+    };
+
+    if (withAuth && token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    }
+
+    return headers;
+  }
+===== api_client_get =====
+  Future<Response?> getRequest({required String url}) async {
+    try {
+      logItem(url);
+
+      final headers = await _buildHeaders();
+
+      logItem(headers, title: "My header");
+      final response = await get(url, headers: headers);
+
+      if (response.statusCode == 401) {
+        logout();
+      }
+
+      print(response.body.toString());
+      return response;
+    } catch (e) {
+      print(e.toString());
+      throw Exception(e);
+    }
+  }
+===== api_client_post =====
+  Future<Response?> postRequest({
+    required String url,
+    required Map<dynamic, dynamic> data,
+  }) async {
+    try {
+      final headers = await _buildHeaders();
+
+      final response = await post(
+        url,
+        data,
+        headers: headers,
+      );
+
+      if (response.statusCode == null) {
+        throw "Network Error! Check your internet connection";
+      }
+
+      if (response.statusCode == 500) {
+        logout();
+        throw Exception(response.body["message"]);
+      }
+
+      if (response.statusCode == 400) {
+        throw Exception("Invalid Authentication. Kindly login again");
+      }
+
+      print(response.body.toString());
+      return response;
+    } on SocketException catch (e) {
+      print('SocketException: ${e.message}');
+      rethrow;
+    } catch (e) {
+      throw Exception(e.toString());
+    }
+  }
+===== api_client_upload =====
+  Future<Response?> postUploadRequest({
+    required String url,
+    required List<int> image,
+  }) async {
+    try {
+      final language =
+          await localStorageHelper.retrieveItem(key: "language") ?? 'en';
+
+      final headers = {
+        'Content-Type': 'multipart/form-data'
+      };
+
+      final form = FormData({
+        'file': MultipartFile(image, filename: 'avatar.png'),
+      });
+
+      final response = await post(url, form, headers: headers);
+
+      if (response.statusCode == 401) {
+        logout();
+      }
+      print(response.body.toString());
+      return response;
+    } catch (e) {
+      print(e.toString());
+      throw Exception(e);
+    }
+  }
+===== auth_repo =====
+class AuthRepository extends GetxService {
+  ApiClient apiClient = ApiClient(appbaseurl: ApiEndpoints.baseUrl);
+
+  new(ApiClient find);
+
+  Future<Response?> signIn(SigninRequest body) async {
+    String url = ApiEndpoints.login;
+    return apiClient.postRequest(url: url, data: body.toJson());
+  }
+}
+===== user_repo =====
+class UserRepository extends GetxService {
+  ApiClient apiClient = ApiClient(appbaseurl: ApiEndpoints.baseUrl);
+
+  Future<Response?> userProfile() async {
+    String url = ApiEndpoints.profile;
+    return apiClient.getRequest(url: url);
+  }
+}
+===== product_repo =====
+class ProductRepository extends GetxService {
+  ApiClient apiClient = ApiClient(appbaseurl: ApiEndpoints.baseUrl);
+
+  Future<Response?> productCategories() async {
+    String url = ApiEndpoints.productCategories;
+    return apiClient.getRequest(url: url);
+  }
+
+  Future<Response?> productList() async {
+    String url = ApiEndpoints.products;
+    return apiClient.getRequest(url: url);
+  }
+  Future<Response?> productsByCategory(String category) async {
+    String url = "${ApiEndpoints.productsByCategory}/$category";
+    return apiClient.getRequest(url: url);
+  }
+}
+===== end_points =====
+class ApiEndpoints {
+  static const String baseUrl = "https://dummyjson.com";
+
+  static const String login = "/auth/login";
+  static const String profile = "/auth/me";
+  static const String productCategories = "/products/categories";
+  static const String products = "/products";
+  static const String productsByCategory = "products/category";
+}
+===== helper_log =====
+logItem(dynamic item, {String? title = "Default Log Title"}) {
+  if (kDebugMode) {
+    print(title);
+    print(item);
+  }
+}
+===== helper_email =====
+String? validateEmailInput(String email) {
+  if (email.isEmpty) return "Email is required";
+
+  if (!isEmailValid(email)) {
+    return "Enter a valid email address";
+  }
+  return null;
+}
+
+bool isEmailValid(String email) {
+  return RegExp( ...email pattern... ).hasMatch(email);
+}
+===== helper_logout =====
+logout() {
+  LocalStorageHelper localStorageHelper = LocalStorageHelper();
+  localStorageHelper.clearAll();
+  Get.offAll(SigninScreen());
+}
+===== helper_snack =====
+void showSnackBar({
+  required String title,
+  String? message,
+  ToastificationType? type = ToastificationType.success,
+}) {
+  toastification.show(
+    title: Text(title),
+    description: Text(message ?? ''),
+    type: type,
+    style: ToastificationStyle.flatColored,
+    autoCloseDuration: const Duration(seconds: 4),
+    alignment: Alignment.topRight,
+    showProgressBar: true,
+  );
+}
+===== storage_basic =====
+class LocalStorageHelper {
+  final storage = const FlutterSecureStorage();
+
+  static const String userProfile = "user_profile";
+  static const String accessToken = "access_token";
+  static const String refreshToken = "refresh_token";
+
+  storeItem({required String key, required String value}) async {
+    try {
+      await storage
+          .write(key: key, value: value)
+          .then((value) => print("Values saved successfully"));
+    } catch (e) {
+      logItem(e);
+    }
+  }
+
+  Future<String?> retrieveItem({required String key}) async {
+    try {
+      return await storage.read(key: key);
+    } catch (e) {
+      logItem(e);
+    }
+    return null;
+  }
+===== storage_user =====
+  Future<ProfileResponse?> getUser() async {
+    try {
+      var userString = await storage.read(key: userProfile);
+      ProfileResponse? newThing = ProfileResponse.fromJson(
+        jsonDecode(userString!.trim()),
+      );
+      return newThing;
+    } catch (e) {
+      logItem(e);
+    }
+    return null;
+  }
+
+  Future<void> setUser(ProfileResponse user) async {
+    try {
+      await storeItem(key: userProfile, value: jsonEncode(user));
+    } catch (e) {
+      logItem(e.toString());
+    }
+  }
+
+  Future<void> setAccessToken(String token) async{
+    await storeItem(key: accessToken, value: token);
+  }
+
+  Future<String?> getAccessToken() async{
+    try {
+      return await retrieveItem(key: accessToken);
+    }catch(e){
+      logItem(e.toString());
+    }
+  }
+
+  Future<void> clearAll() async {
+    try {
+      await storage.deleteAll();
+    } catch (e) {
+      logItem(e);
+    }
+  }
+===== colors =====
+abstract final class AppColors {
+  static const seed = Color(0xFFDFE4DF);
+  static const primary = Color(0xFF1C2B48);
+  static const lightBackground = Color(0xFFFFFFFF);
+  static const lightCard = Color(0xFF8C8C8C);
+  static const darkBackground = Color(0xFF0C0C0C);
+  static const borderColor = Color(0xFF1B221C);
+  static const danger = Color(0xFFB3261E);
+  static const border = Color(0xFFCAC9C9);
+  static const textButton = Color(0xFF24354F);
+  static const inkDark = Color(0xFF222121);
+  static const productBg = Color(0xFFBFBFBF);
+  static const productCategoryColor = Color(0xFFBA96A9);
+  static const hintColor = Color(0xFFDFDFDF);
+  static const text= Color(0xFF0C0C0C);
+}
+===== theme =====
+ThemeData buildAppTheme({bool isDark = false}) {
+  final colorScheme = ColorScheme.fromSeed(
+    seedColor: AppColors.seed,
+    primary: AppColors.primary,
+    surface: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+    error: AppColors.text,
+    brightness: isDark ? Brightness.dark : Brightness.light,
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor: colorScheme.surface,
+    appBarTheme: AppBarTheme( ... elevation: 0, centerTitle: false, ... ),
+    cardTheme: CardThemeData( ... borderRadius 16 ... ),
+    floatingActionButtonTheme: FloatingActionButtonThemeData( ... ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: colorScheme.surfaceContainerHighest,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12),
+                                 borderSide: BorderSide.none),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(foregroundColor: AppColors.textButton),
+    ),
+  );
+}
+===== formatters =====
+String formatNaira(double amount) {
+  final negative = amount < 0;
+  final fixed = amount.abs().toStringAsFixed(2);
+  final parts = fixed.split('.');
+  final whole = parts[0];
+  final buffer = StringBuffer();
+  for (var i = 0; i < whole.length; i++) {
+    if (i > 0 && (whole.length - i) % 3 == 0) buffer.write(',');
+    buffer.write(whole[i]);
+  }
+  return '${negative ? '-' : ''}₦$buffer.${parts[1]}';
+}
+
+const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+                 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+String formatDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
+String formatMonth(DateTime d) => '${_months[d.month - 1]} ${d.year}';
+===== custom_button =====
+class CustomButton extends StatelessWidget {
+  const CustomButton({
+    super.key,
+    required this.buttonText,
+    this.buttonColor = AppColors.primary,
+    this.textColor = Colors.white,
+    this.isLoading = false,
+    this.onTap,
+  });
+
+  final String buttonText;
+  final Color? buttonColor;
+  final bool? isLoading;
+  final Color? textColor;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 55,
+      child: TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(backgroundColor: AppColors.primary,
+                                    foregroundColor: AppColors.primary),
+        child: isLoading! ? Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 10,
+          children: [
+            SpinKitCircle(color: Colors.white, size: 20,),
+            Text("Please wait...", style: TextStyle(color: Colors.white),)
+          ],
+        ) : Container(
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(25.0)),
+          child: Text(buttonText, style: TextStyle(color: textColor, fontSize: 16)),
+        ),
+      ),
+    );
+  }
+}
+===== custom_textfield =====
+class CustomTextField extends StatefulWidget {
+  const CustomTextField({
+    super.key,
+    this.hintText,
+    this.prefixIcon,
+    this.isPassword = false,
+    this.showLabel = false,
+    this.onChange,
+    this.borderRadius = 30,
+    this.prefixIconColor = AppColors.hintColor,
+    this.hintColor = AppColors.hintColor,
+    this.backgroundColor = Colors.white,
+    this.label = "Field",
+    required this.controller,
+    this.functionValidate,
+  });
+  ...
+}
+
+class _CustomTextFieldState extends State<CustomTextField> {
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      child: Column(
+        children: [
+          if (widget.showLabel!) Text(widget.label ?? ""),
+          TextFormField(
+            style: const TextStyle(fontSize: 15.0),
+            obscureText: widget.isPassword ?? false,
+            controller: widget.controller,
+            onChanged: (value) => widget.onChange != null
+                ? widget.onChange!(value!)
+                : commonValidation(value!, widget.label!),
+            validator: (value) => widget.functionValidate != null
+                ? widget.functionValidate!(value!)
+                : commonValidation(value!, widget.label!),
+            decoration: InputDecoration( ... fillColor, hintStyle, prefixIcon,
+                suffixIcon: widget.isPassword! ? Icon(Icons.visibility_off) : null,
+                border: OutlineInputBorder(borderRadius: ... widget.borderRadius! ...) ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+String? commonValidation(String value, String fieldName) {
+  var required = requiredValidator(value, fieldName);
+  if (required != null) {
+    return required;
+  }
+  return null;
+}
+
+String? requiredValidator(value, fieldName) {
+  if (value.isEmpty) {
+    return "$fieldName is required";
+  }
+  return null;
+}
+===== bottom_nav =====
+/*import 'package:awesome_bottom_bar/awesome_bottom_bar.dart';
+...
+class BottomNav extends StatefulWidget { ... }
+
+class _BottomNavState extends State<BottomNav> {
+  late int visit = widget.initialIndex;
+  late List<TabItem> items;
+  ...
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: pages[visit],
+      bottomNavigationBar: BottomBarDefault(
+        items: items,
+        backgroundColor: AppColors.primary,
+        ...
+        onTap: (int index) { setState(() { visit = index; }); },
+      ),
+    );
+  }
+}*/
+===== home_binding =====
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
+
+
+class HomeScreenBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<HomeScreenController>(() => HomeScreenController());
+  }
+}
+===== home_controller =====
+class HomeScreenController extends GetxController {
+  final LocalStorageHelper _storageHelper = Get.find<LocalStorageHelper>();
+
+  final currentIndex = 0.obs;
+
+  void changeTab(int index) {
+    currentIndex.value = index;
+  }
+
+  @override
+  void onInit() {
+    super.onInit();
+    _checkAuth();
+  }
+
+  Future<void> _checkAuth() async {
+    final token = await _storageHelper.getAccessToken();
+    if (token == null || token.isEmpty) {
+      Get.offAllNamed(Routes.signin);
+    }
+  }
+}
+===== category_controller =====
+class CategoryController extends GetxController {
+  ProductRepository productRepository = ProductRepository();
+
+  var isLoading = false.obs;
+  RxString selectedCategoryName = "All".obs;
+
+  RxList<ProductCategory> productCategories = <ProductCategory>[].obs;
+
+  getCategories() async {
+
+    productCategories.clear();
+
+    productCategories.add(ProductCategory(name: "All", slug: "all", url: "all"));
+
+    isLoading(true);
+    try {
+      var response = await productRepository.productCategories();
+      isLoading(false);
+
+      productCategories.addAll(categoryFromJson(jsonEncode(response!.body)));
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    }
+  }
+}
+===== product_list_controller =====
+class ProductListController extends GetxController {
+  ProductRepository productRepository = ProductRepository();
+
+  var isLoading = false.obs;
+  RxString selectedCategoryName = "All".obs;
+
+  RxList<Products> products = <Products>[].obs;
+
+  getAllProducts() async {
+    products.clear();
+
+    isLoading(true);
+    try {
+      var response = await productRepository.productList();
+      isLoading(false);
+
+      products.value = ProductListResponse.fromJson(response!.body)!.products!;
+
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    }
+  }
+
+  getProductsByCategory(String category) async {
+    products.clear();
+
+    isLoading(true);
+    try {
+      var response = await productRepository.productsByCategory(category);
+      isLoading(false);
+
+      products.value = ProductListResponse.fromJson(response!.body)!.products!;
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    }
+  }
+}
+===== product_category =====
+List<ProductCategory> categoryFromJson(String str) =>
+    List<ProductCategory>.from(json.decode(str).map((x) => ProductCategory.fromJson(x)));
+
+String categoryToJson(List<ProductCategory> data) =>
+    json.encode(List<dynamic>.from(data.map((x) => x.toJson())));
+
+class ProductCategory {
+  ProductCategory({ String? slug, String? name, String? url, }) { ... }
+
+  ProductCategory.fromJson(dynamic json) {
+    _slug = json['slug'];
+    _name = json['name'];
+    _url = json['url'];
+  }
+  ...
+}
+===== category_list_response =====
+CategoryListResponse campusReponseFromJson(String str) =>
+    CategoryListResponse.fromJson(json.decode(str));
+String campusReponseToJson(CategoryListResponse data) => json.encode(data.toJson());
+
+class CategoryListResponse {
+  CategoryListResponse.fromJson(dynamic json) {
+    if (json['data'] != null) {
+      _data = [];
+      json['data'].forEach((v) {
+        _data?.add(ProductCategory.fromJson(v));
+      });
+    }
+  }
+  ...
+}
+===== product_list_response =====
+  ProductListResponse.fromJson(dynamic json) {
+    if (json['products'] != null) {
+      _products = [];
+      json['products'].forEach((v) {
+        _products?.add(Products.fromJson(v));
+      });
+    }
+    _total = json['total'];
+    _skip = json['skip'];
+    _limit = json['limit'];
+  }
+===== products_fromjson =====
+  Products.fromJson(dynamic json) {
+    _id = json['id'];
+    _title = json['title'];
+    ...
+    _tags = json['tags'] != null ? json['tags'].cast<String>() : [];
+    ...
+    _dimensions = json['dimensions'] != null ? Dimensions.fromJson(json['dimensions']) : null;
+    ...
+    if (json['reviews'] != null) {
+      _reviews = [];
+      json['reviews'].forEach((v) {
+        _reviews?.add(Reviews.fromJson(v));
+      });
+    }
+    ...
+    _meta = json['meta'] != null ? Meta.fromJson(json['meta']) : null;
+    _images = json['images'] != null ? json['images'].cast<String>() : [];
+    _thumbnail = json['thumbnail'];
+  }
+===== home_nav_items =====
+const List<TabItem> _navItems = [
+  TabItem(icon: Icons.home_outlined, title: 'Home'),
+  TabItem(icon: Icons.search_outlined, title: 'Shop'),
+  TabItem(icon: Icons.bookmark_border_outlined, title: 'Order'),
+  TabItem(icon: Icons.person_outline, title: 'Profile'),
+];
+===== home_state_fields =====
+class _HomeScreenState extends State<HomeScreen> {
+  final UserController _userController = Get.put(UserController());
+  final ProductListController _productListController = Get.put(ProductListController());
+  final CategoryController _categoryController = Get.put(CategoryController());
+  final HomeScreenController controller = Get.put(HomeScreenController());
+  var searchController = TextEditingController();
+
+  @override
+  void initState() {
+    _userController.getUserProfile(useLocal: true);
+    _categoryController.getCategories();
+    _productListController.getAllProducts();
+    super.initState();
+  }
+
+  Future<void> getUser() async {
+    LocalStorageHelper storageHelper = LocalStorageHelper();
+    var tempUser = await storageHelper.getUser();
+  }
+
+  void refreshEverything() {
+    _categoryController.getCategories();
+    _productListController.getAllProducts();
+  }
+===== home_build =====
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      var currentUser = _userController.currentUser.value;
+      final List<Widget> pages = [
+        SingleChildScrollView(child: _buildHomeTab(currentUser)),
+        const Center(child: Text('Shop')),
+        const Center(child: Text('Order')),
+        const Center(child: Text('Profile')),
+      ];
+      return Scaffold(
+        body: IndexedStack(
+          index: controller.currentIndex.value,
+          children: pages,
+        ),
+        bottomNavigationBar: BottomBarDefault(
+          items: _navItems,
+          backgroundColor: Colors.white,
+          color: AppColors.text,
+          colorSelected: AppColors.inkDark,
+          indexSelected: controller.currentIndex.value,
+          onTap: controller.changeTab,
+        ),
+      );
+    });
+  }
+===== home_tab =====
+  @override
+  Widget _buildHomeTab(ProfileResponse? currentUser) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        buildHeader(currentUser),
+        Obx(
+              () => Column(
+            children: [
+              if (_categoryController.isLoading.value)
+                const Padding( ... SpinKitCircle(color: AppColors.primary, size: 20) ... ),
+              if (!_categoryController.isLoading.value)
+                SizedBox(
+                  height: 60.0,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _categoryController.productCategories.length,
+                    itemBuilder: (BuildContext context, int index) {
+                      ProductCategory category =
+                      _categoryController.productCategories[index];
+                      return CategoryPillWidget(category);
+                    },
+                  ),
+                ),
+              SizedBox(
+                height: 500,
+                child: RefreshIndicator(
+                  onRefresh: () async => refreshEverything(),
+                  child: SingleChildScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0),
+                      child: Skeletonizer(
+                        enabled: _productListController.isLoading.value,
+                        child: GridView.builder(
+                          shrinkWrap: true,
+                          primary: false,
+                          gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: 2,
+                            mainAxisSpacing: 15.0,
+                            crossAxisSpacing: 15.0,
+                            childAspectRatio: 0.60,
+                          ),
+                          itemCount: _productListController.isLoading.value
+                              ? 4
+                              : _productListController.products.length,
+                          itemBuilder: (BuildContext context, int index) {
+                            if (_productListController.isLoading.value) {
+                              return productItemWidget();
+                            }
+                            var product = _productListController.products[index];
+                            return productItemWidget(product: product);
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+===== home_product_item =====
+  Container productItemWidget({Products? product}) {
+    return Container(
+      decoration: BoxDecoration(color: Colors.white,
+                                borderRadius: BorderRadius.circular(20)),
+      child: Column(
+        children: [
+          Container(
+            height: 180,
+            decoration: BoxDecoration(
+                color: AppColors.productBg,
+                borderRadius: BorderRadius.only(topLeft: Radius.circular(20),
+                                                topRight: Radius.circular(20)),
+                image: product?.thumbnail == null ? null
+                     : DecorationImage(image: NetworkImage(product!.thumbnail!))
+            ),
+          ),
+          Container(
+            padding: EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(product?.category ?? "ESSENCE", ...),
+                Text(product?.title ?? "Essence Mascara Lash Princess", ...),
+                Row(children: [
+                  RatingBarIndicator(rating: product?.rating?.toDouble() ?? 3.0,
+                      itemBuilder: (context, index) => Icon(Icons.star, color: Colors.amber),
+                      itemCount: 5, itemSize: 12.0),
+                  Text("3.0"),
+                ]),
+                Text("\$${product?.price}", style: TextStyle(fontSize: 18,
+                     color: AppColors.primary, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+===== home_header =====
+  Container buildHeader(ProfileResponse? currentUser) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 40, 20, 20),
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("Hi, ${currentUser?.firstName}", style: TextStyle(color: AppColors.text)),
+          Text("Find something you love",
+               style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w600, fontSize: 25)),
+          SizedBox(height: 18),
+          CustomTextField(
+            controller: searchController,
+            backgroundColor: AppColors.lightBackground,
+            hintColor: AppColors.inkDark,
+            prefixIcon: CupertinoIcons.search,
+            prefixIconColor: AppColors.inkDark,
+            borderRadius: 20,
+            hintText: "Search products",
+          ),
+        ],
+      ),
+    );
+  }
+===== home_pill =====
+  Padding CategoryPillWidget(ProductCategory category) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3.0),
+      child: Obx(
+            () => InkWell(
+          onTap: () {
+            _categoryController.selectedCategoryName(category.name);
+          },
+          child: Center(
+            child: Container(
+              decoration: BoxDecoration(
+                color: _categoryController.selectedCategoryName.value == category.name!
+                    ? AppColors.primary : Colors.transparent,
+                border: Border.all( ...same comparison... , width: 0.8),
+                borderRadius: BorderRadius.circular(20.0),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 18),
+                child: Text(category.name!, style: TextStyle(fontSize: 16,
+                    color: category.name! == _categoryController.selectedCategoryName.value
+                        ? Colors.white : AppColors.primary)),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+===== home_old_state =====
+class _HomeScreenState extends State<HomeScreen> {
+  UserController _userController = Get.put(UserController());
+  var searchController = TextEditingController();
+
+  ProductListController _productListController = Get.put(
+    ProductListController(),
+  );
+
+  CategoryController _categoryController = Get.put(CategoryController());
+
+  @override
+  void initState() {
+    _userController.getUserProfile(useLocal: true);
+    _categoryController.getCategories();
+    _productListController.getAllProducts();
+    super.initState();
+  }
+
+  getUser() async { ... }
+
+  refreshEverything() {
+    _categoryController.getCategories();
+    _productListController.getAllProducts();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    var currentUser = _userController.currentUser.value;
+
+    return Scaffold(
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          buildHeader(currentUser),
+          Obx(
+                () => Column(
+              children: [
+                Column(
+                  children: [
+                    if (_categoryController.isLoading.value)
+                      Row(children: [SpinKitCircle(color: AppColors.primary, size: 20)]),
+                    if (!_categoryController.isLoading.value)
+                      Container(
+                        height: 60.0,
+                        child: ListView.builder(
+                          scrollDirection: Axis.horizontal,
+                          shrinkWrap: true,
+                          ...
+                        ),
+                      ),
+                    Container(
+                      height: 500,
+                      child: RefreshIndicator(
+                        onRefresh: () => refreshEverything(),
+                        ...
+===== home_old_header =====
+  Container buildHeader(ProfileResponse? currentUser) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 40, 20, 20),
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: AppColors.primary,
+        borderRadius: BorderRadius.only(
+          bottomLeft: Radius.circular(30),
+          bottomRight: Radius.circular(30),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("Hello, ${currentUser?.firstName}", style: TextStyle(color: Colors.white)),
+          Text("Find Your next favourite", style: TextStyle(color: Colors.white, ...)),
+          SizedBox(height: 18),
+          CustomTextField(
+            controller: searchController,
+            backgroundColor: AppColors.primary,
+            hintColor: Colors.white,
+            prefixIcon: CupertinoIcons.search,
+            prefixIconColor: Colors.white,
+            borderRadius: 20,
+            hintText: "Search mascara, serums, perfume...",
+          ),
+        ],
+      ),
+    );
+  }
+===== home_new_header_diff =====
+  Container buildHeader(ProfileResponse? currentUser) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(20, 40, 20, 20),
+      width: double.infinity,
+      // navy BoxDecoration with rounded bottom corners REMOVED
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text("Hi, ${currentUser?.firstName}", style: TextStyle(color: AppColors.text)),
+          Text("Find something you love", style: TextStyle(color: AppColors.text, ...)),
+          SizedBox(height: 18),
+          CustomTextField(
+            controller: searchController,
+            backgroundColor: AppColors.lightBackground,
+            hintColor: AppColors.inkDark,
+            prefixIcon: CupertinoIcons.search,
+            prefixIconColor: AppColors.inkDark,
+            borderRadius: 20,
+            hintText: "Search products",
+          ),
+        ],
+      ),
+    );
+  }
+===== colors_diff =====
+-  static const lightBackground = Color(0xFFBFBFBD);   // BEFORE: light grey
++  static const lightBackground = Color(0xFFFFFFFF);   // AFTER: pure white
+   ...
+   static const hintColor = Color(0xFFDFDFDF);
++  static const text= Color(0xFF0C0C0C);               // ADDED: near-black text colour
+===== theme_diff =====
+   final colorScheme = ColorScheme.fromSeed(
+     seedColor: AppColors.seed,
+     primary: AppColors.primary,
+     surface: isDark ? AppColors.darkBackground : AppColors.lightBackground,
+-    error: AppColors.danger,      // BEFORE: red  (0xFFB3261E)
++    error: AppColors.text,        // AFTER:  near-black (0xFF0C0C0C)
+     brightness: isDark ? Brightness.dark : Brightness.light,
+   );
+===== widget_test =====
+void main() {
+  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
+    await tester.pumpWidget(const MyApp());
+
+    expect(find.text('0'), findsOneWidget);
+    expect(find.text('1'), findsNothing);
+
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+
+    expect(find.text('0'), findsNothing);
+    expect(find.text('1'), findsOneWidget);
+  });
+}
+===== flow_startup =====
+main()                                   lib/main.dart
+ ├─ GetStorage.init()
+ ├─ Get.put(ApiClient)        ┐
+ ├─ Get.put(LocalStorageHelper)├─ permanent, app-wide objects
+ ├─ Get.put(UserController)   ┘
+ └─ runApp(e_CommerceApp)
+      └─ GetMaterialApp(initialRoute: '/splash', getPages: AppPages.pages)
+           └─ '/splash' → SplashScreenBinding → SplashScreen
+                └─ SplashScreenController.onInit → wait 5 s → Get.offAllNamed('/signin')
+===== flow_signin =====
+'/signin' → SigninBinding (lazyPut AuthRepository, SigninController) → SigninScreen
+ user taps "Log in"
+  └─ SigninScreen.handleLogin()              form.validate()
+      └─ SigninController.login()            isLoading = true  (button shows spinner)
+          ├─ AuthRepository.signIn()
+          │    └─ ApiClient.postRequest('/auth/login', {username, password})
+          │         └─ POST https://dummyjson.com/auth/login
+          ├─ SigninResponse.fromJson(body) → accessToken
+          ├─ LocalStorageHelper.setAccessToken(token)   (secure storage)
+          ├─ UserController.getUserProfile()
+          │    └─ UserRepository.userProfile()
+          │         └─ ApiClient.getRequest('/auth/me')  header: Authorization: Bearer <token>
+          │    └─ LocalStorageHelper.setUser(profile)    (NOT awaited)
+          ├─ clearFields()
+          └─ Get.offAllNamed('/home')
+      any exception → catch → red toast, stay on sign-in
+      finally → isLoading = false
+===== flow_home =====
+'/home' → (no binding) → HomeScreen
+ _HomeScreenState fields:
+   Get.put(UserController)        → returns the permanent one from main.dart
+   Get.put(ProductListController) → new
+   Get.put(CategoryController)    → new
+   Get.put(HomeScreenController)  → new → onInit → _checkAuth()
+                                     no token? → Get.offAllNamed('/signin')
+ initState():
+   UserController.getUserProfile(useLocal: true) → reads 'user_profile' from storage
+   CategoryController.getCategories()  → GET /products/categories
+   ProductListController.getAllProducts() → GET /products
+ build(): Obx → Scaffold(IndexedStack[Home, Shop, Order, Profile], BottomBarDefault)

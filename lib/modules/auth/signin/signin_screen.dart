@@ -5,6 +5,8 @@ import 'package:flutter/cupertino.dart';
 import 'package:e_commerce_2/modules/auth/signin/controllers/signin_controller.dart';
 import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/widgets/custom_button.dart';
+import 'package:e_commerce_2/utils/app_logo.dart';
+import 'package:e_commerce_2/routes/app_routes.dart';
 
 class SigninScreen extends GetView<SigninController> {
   const SigninScreen({super.key});
@@ -17,22 +19,9 @@ class SigninScreen extends GetView<SigninController> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.storefront),
-            SizedBox(width: 8),
-            Text('ShopEase',
-              style: TextStyle(
-                  fontFamily: 'Poppins',
-                  fontWeight: FontWeight.w700,
-                  fontSize: 15
-              ),
-            )
-          ],
-        )
+        title: const AppLogo(),
       ),
-      body: Container(
+      body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -59,7 +48,6 @@ class SigninScreen extends GetView<SigninController> {
                 key: controller.formKey,
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.all(16),
                   child: Center(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -96,9 +84,8 @@ class SigninScreen extends GetView<SigninController> {
                         Align(
                           alignment: Alignment.centerRight,
                           child: TextButton(
-                            onPressed: () {
+                            onPressed: () => Get.toNamed(Routes.forgotPassword),
                               // Navigate to forgot password route
-                            },
                             child: const Text('Forgot password?',
                             style: TextStyle(
                               color: AppColors.textButton,
@@ -113,6 +100,66 @@ class SigninScreen extends GetView<SigninController> {
                               isLoading: controller.isLoading.value,
                               onTap: handleLogin,
                             )
+                        ),
+                        const SizedBox(height: 15),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: AppColors.textBackground.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Row(
+                           mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.info_outline_rounded,
+                                size: 18,
+                                color: AppColors.primary,
+                              ),
+                              SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'Demo Account: emilys / emilyspass (tap to fill)',
+                                  style: TextStyle(
+                                    fontFamily: 'Poppins',
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.primary,
+                                    fontSize: 10,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 200),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Text("Don't have an account?",
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontFamily: 'Poppins-Regular',
+                                fontWeight: FontWeight(500),
+                                color: AppColors.lightCard
+                              ),
+                              ),
+                              TextButton(
+                                onPressed: () => Get.toNamed(Routes.signup),
+                                child: const Text(
+                                  'Sign up',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.primary
+                                  ),
+                                ),
+                              ),
+                            ],
+                          )
                         )
                       ],
                     ),

@@ -18,6 +18,7 @@ import 'package:e_commerce_2/widgets/custom_textfield.dart';
 import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
 import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
+import 'package:e_commerce_2/modules/screens/profile_screen.dart';
 
 const List<TabItem> _navItems = [
   TabItem(icon: Icons.home_outlined, title: 'Home'),
@@ -144,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
         SingleChildScrollView(child: _buildHomeTab(currentUser)),
         const Center(child: Text('Shop')),
         const Center(child: Text('Order')),
-        const Center(child: Text('Profile')),
+        const ProfileScreen(), //links the onTap button in home_screen to route to profile screen and display its contents
       ];
       return Scaffold(
         body: IndexedStack(
@@ -173,14 +174,36 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         children: [
           Container(
-            height: 180,
+            alignment: Alignment.topLeft,
+            padding: const EdgeInsets.all(10),
+            height: 150,
             decoration: BoxDecoration(
                 color: AppColors.productBg,
                 borderRadius: BorderRadius.only(
                   topLeft: Radius.circular(20),
                   topRight: Radius.circular(20),
                 ),
-                image:product?.thumbnail == null ? null : DecorationImage(image: NetworkImage(product!.thumbnail!))
+                image:product?.thumbnail == null
+                    ? null
+                    : DecorationImage(
+                        image: NetworkImage(product!.thumbnail!),
+                        fit: BoxFit.cover,
+                ),
+            ),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: AppColors.danger,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Text(
+                '-20%',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ),
           ),
           Container(

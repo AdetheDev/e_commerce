@@ -10,6 +10,8 @@ import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
 import 'package:e_commerce_2/modules/auth/signin/controllers/user_controller.dart';
 
 
+
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
@@ -19,6 +21,7 @@ Future<void> main() async {
   Get.put(ApiClient(appbaseurl: 'https://dummyjson.com/'), permanent: true);
   Get.put<LocalStorageHelper>(LocalStorageHelper(), permanent: true);
   Get.put<UserController>(UserController(), permanent: true);
+
 
   runApp(e_CommerceApp(
     initialRoute: Routes.splash,

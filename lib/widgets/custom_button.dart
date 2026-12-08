@@ -23,7 +23,7 @@ class CustomButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: double.infinity,
-      height: 55,
+      height: 40,
       child: TextButton(
         onPressed: onTap,
         style: TextButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: AppColors.primary),
@@ -35,7 +35,7 @@ class CustomButton extends StatelessWidget {
             Text("Please wait...", style: TextStyle(color: Colors.white),)
           ],
         ) : Container(
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(25.0)),
+          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12.0)),
           child: Text(buttonText, style: TextStyle(color: textColor, fontSize: 16)),
         ),
       ),

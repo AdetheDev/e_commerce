@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:e_commerce_2/modules/splash/splash_screen_controller.dart';
 
+import '../../utils/app_logo.dart';
+
 class SplashScreen extends GetView<SplashScreenController> {
   const SplashScreen({super.key});
 
@@ -9,12 +11,11 @@ class SplashScreen extends GetView<SplashScreenController> {
   Widget build(BuildContext context) {
     // Ensures SplashController is instantiated when SplashView builds
     controller;
-    return Scaffold(
-      body: Center(
-        child: FlutterLogo(
-          size: 100,
-          style: FlutterLogoStyle.markOnly
-        )
+    return const Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: AppLogo(),
+        ),
       ),
     );
   }
