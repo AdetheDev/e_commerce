@@ -49,7 +49,7 @@ class SignupController  extends GetxController{
       );
 
       final response = await _authRepository.signIn(loginRequest);
-      final responseData = response?.body;
+      final responseData = response.accessToken;
 
       if (responseData == null) {
         throw Exception('Empty response from server');
@@ -62,7 +62,7 @@ class SignupController  extends GetxController{
         throw Exception('Authentication token missing');
       }
 
-      await _storageHelper.setAccessToken(token);
+      //await _storageHelper.setAccessToken(token);
       await userController.getUserProfile();
 
       clearFields();

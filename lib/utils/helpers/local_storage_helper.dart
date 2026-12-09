@@ -1,77 +1,61 @@
 import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:e_commerce_2/modules/auth/signin/models/profile_response.dart';
 
+import 'package:e_commerce_2/modules/auth/signin/models/profile_response.dart';
 import 'package:e_commerce_2/utils/helpers/helper_function.dart';
 
+/// SENSITIVE data only: tokens and the signed-in user's profile.
+
 class LocalStorageHelper {
-  final storage = const FlutterSecureStorage();
+  LocalStorageHelper({FlutterSecureStorage? storage})
+      : _storage = storage ?? const FlutterSecureStorage();
 
-  static const String userProfile = "user_profile";
-  static const String accessToken = "access_token";
-  static const String refreshToken = "refresh_token";
+  final FlutterSecureStorage _storage;
 
-  storeItem({required String key, required String value}) async {
-    try {
-      await storage
-          .write(key: key, value: value)
-          .then((value) => print("Values saved successfully"));
-    } catch (e) {
-      logItem(e);
+  static const String _accessToken = 'access_token';
+  static const String _refreshToken = 'refresh_token';
+  static const String _userProfile = 'user_profile';
+
+  // ---- tokens
+  Future<void> setTokens({required String accessToken, String? refreshToken}) async {
+    await _storage.write(key: _accessToken, value: accessToken);
+    if (refreshToken != null) {
+      await _storage.write(key: _refreshToken, value: refreshToken);
     }
   }
 
-  /*AndroidOptions _getAndroidOptions() =>
-      const AndroidOptions(encryptedSharedPreferences: true);*/
+  Future<String?> getAccessToken() => _read(_accessToken);
+  Future<String?> getRefreshToken() => _read(_refreshToken);
 
-  Future<String?> retrieveItem({required String key}) async {
-    try {
-      return await storage.read(key: key);
-    } catch (e) {
-      logItem(e);
-    }
-    return null;
-  }
+  // ---- user profile
+  Future<void> setUser(ProfileResponse user) =>
+      _storage.write(key: _userProfile, value: jsonEncode(user.toJson()));
 
   Future<ProfileResponse?> getUser() async {
+    final raw = await _read(_userProfile);
+    if (raw == null || raw.isEmpty) return null;
     try {
-      var userString = await storage.read(key: userProfile);
-      ProfileResponse? newThing = ProfileResponse.fromJson(
-        jsonDecode(userString!.trim()),
-      );
-      return newThing;
+      return ProfileResponse.fromJson(jsonDecode(raw));
     } catch (e) {
-      logItem(e);
+      logItem(e, title: 'Saved profile could not be read');
+      return null;
     }
-    return null;
   }
 
-  Future<void> setUser(ProfileResponse user) async {
+  // ---- logout
+  Future<void> clearAll() => _storage.deleteAll();
+
+  Future<String?> _read(String key) async {
     try {
-      await storeItem(key: userProfile, value: jsonEncode(user));
+      return await _storage.read(key: key);
     } catch (e) {
-      logItem(e.toString());
+      logItem(e, title: 'Secure storage read failed');
+      return null;
     }
   }
 
-  Future<void> setAccessToken(String token) async{
-    await storeItem(key: accessToken, value: token);
-  }
-
-  Future<String?> getAccessToken() async{
-    try {
-      return await retrieveItem(key: accessToken);
-    }catch(e){
-      logItem(e.toString());
-    }
-  }
-
-  Future<void> clearAll() async {
-    try {
-      await storage.deleteAll();
-    } catch (e) {
-      logItem(e);
-    }
+  Future<void> saveAccessToken(String token) async {
+    await _storage.write(key: _accessToken, value: token);
   }
 }

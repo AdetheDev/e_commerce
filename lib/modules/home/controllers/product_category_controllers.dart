@@ -6,14 +6,17 @@ import 'package:e_commerce_2/utils/helpers/helper_function.dart';
 import 'package:e_commerce_2/modules/home/models/product_category.dart';
 
 class CategoryController extends GetxController {
-  ProductRepository productRepository = ProductRepository();
+  CategoryController({ProductRepository? productRepository})
+      : _productRepository = productRepository ?? Get.find<ProductRepository>();
+
+  final ProductRepository _productRepository;
 
   var isLoading = false.obs;
   RxString selectedCategoryName = "All".obs;
 
   RxList<ProductCategory> productCategories = <ProductCategory>[].obs;
 
-  getCategories() async {
+  Future<void> getCategories() async {
 
     productCategories.clear();
 
@@ -21,13 +24,17 @@ class CategoryController extends GetxController {
 
     isLoading(true);
     try {
-      var response = await productRepository.productCategories();
+      var response = await _productRepository.productCategories();
       isLoading(false);
 
-      productCategories.addAll(categoryFromJson(jsonEncode(response!.body)));
+      productCategories.addAll(categoryFromJson(jsonEncode(response.body)));
     } catch (e) {
       logItem(e.toString(), title: "Loading error");
       showSnackBar(title: "Error", message: e.toString());
     }
   }
+}
+
+extension on List<ProductCategory> {
+  Object? get body => null;
 }

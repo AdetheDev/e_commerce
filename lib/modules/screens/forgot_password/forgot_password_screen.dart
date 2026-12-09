@@ -23,89 +23,87 @@ class ForgotPasswordScreen extends GetView<ForgotPasswordController>{
             onPressed: () => Get.back(),
           ),
         ),
-      body: Container(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-             children: [
-               const ForgotPasswordLogo(),
-               SizedBox(height: 20),
-               Text('Forgot password?',
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+           children: [
+             const ForgotPasswordLogo(),
+             SizedBox(height: 20),
+             Text('Forgot password?',
+             style: TextStyle(
+               fontWeight: FontWeight.bold,
+               fontFamily: 'Poppins-bold',
+               fontSize: 25,
+               color: AppColors.primary
+             ),
+             ),
+             SizedBox(height: 10),
+             Text("Enter the email linked to your account and we'll\nsend you a reset link",
                style: TextStyle(
-                 fontWeight: FontWeight.bold,
-                 fontFamily: 'Poppins-bold',
-                 fontSize: 25,
-                 color: AppColors.primary
+                   fontWeight: FontWeight.w500,
+                   fontFamily: 'Poppins-Regular',
+                   fontSize: 15,
+                   color: AppColors.lightCard
                ),
-               ),
-               SizedBox(height: 10),
-               Text("Enter the email linked to your account and we'll\nsend you a reset link",
-                 style: TextStyle(
-                     fontWeight: FontWeight.w500,
-                     fontFamily: 'Poppins-Regular',
-                     fontSize: 15,
-                     color: AppColors.lightCard
-                 ),
-               ),
-               SizedBox(height: 30),
-               Form(
-                 key:  controller.formKey,
-                 child: Container(
-                   width: double.infinity,
-                   child: Center(
-                     child: Column(
-                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                       children: [
-                         Text('Email',
-                             style: TextStyle(
+             ),
+             SizedBox(height: 30),
+             Form(
+               key:  controller.formKey,
+               child: SizedBox(
+                 width: double.infinity,
+                 child: Center(
+                   child: Column(
+                     crossAxisAlignment: CrossAxisAlignment.stretch,
+                     children: [
+                       Text('Email',
+                           style: TextStyle(
+                             fontFamily: 'Poppins-Regular',
+                             fontWeight: FontWeight(600),
+                             color: AppColors.primary,
+                           )
+                       ),
+                       SizedBox(height: 10),
+                       _buildTextField(
+                         textController: controller.passwordController,
+                         hintText: 'Enter your email',
+                         prefixIcon: CupertinoIcons.mail,
+                         obscureText: true,
+                       ),
+                       SizedBox(height: 10),
+                       Obx(
+                               () => CustomButton(
+                             buttonText: 'Send reset link',
+                             isLoading: controller.isLoading.value,
+                             //onTap: ,
+                           )
+                       ),
+                       SizedBox(height: 270),
+                       Center(
+                          child: Text('DummyJSON has no reset endpoint. The app checks the',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w500,
+                                fontFamily: 'Poppins-Regular',
+                                fontSize: 12,
+                                color: AppColors.lightCard
+                            ),),
+                       ),
+                       SizedBox(height:5),
+                       Center(
+                         child: Text('email exists, then shows the success state.',
+                           style: TextStyle(
+                               fontWeight: FontWeight.w500,
                                fontFamily: 'Poppins-Regular',
-                               fontWeight: FontWeight(600),
-                               color: AppColors.primary,
-                             )
-                         ),
-                         SizedBox(height: 10),
-                         _buildTextField(
-                           textController: controller.passwordController,
-                           hintText: 'Enter your email',
-                           prefixIcon: CupertinoIcons.mail,
-                           obscureText: true,
-                         ),
-                         SizedBox(height: 10),
-                         Obx(
-                                 () => CustomButton(
-                               buttonText: 'Send reset link',
-                               isLoading: controller.isLoading.value,
-                               //onTap: ,
-                             )
-                         ),
-                         SizedBox(height: 270),
-                         Center(
-                            child: Text('DummyJSON has no reset endpoint. The app checks the',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w500,
-                                  fontFamily: 'Poppins-Regular',
-                                  fontSize: 12,
-                                  color: AppColors.lightCard
-                              ),),
-                         ),
-                         SizedBox(height:5),
-                         Center(
-                           child: Text('email exists, then shows the success state.',
-                             style: TextStyle(
-                                 fontWeight: FontWeight.w500,
-                                 fontFamily: 'Poppins-Regular',
-                                 fontSize: 12,
-                                 color: AppColors.lightCard
-                             ),),
-                         ),
-                       ],
-                     )
+                               fontSize: 12,
+                               color: AppColors.lightCard
+                           ),),
+                       ),
+                     ],
                    )
                  )
                )
-             ],
-          ),
+             )
+           ],
         ),
       )
     );

@@ -29,7 +29,7 @@ class CustomTextField extends StatefulWidget {
   final Color prefixIconColor;
   final double? borderRadius;
   final Color? backgroundColor;
-  final dynamic? Function(String)? onChange;
+  final dynamic Function(String)? onChange;
   final String? Function(String)? functionValidate;
 
   @override
@@ -48,8 +48,8 @@ class _CustomTextFieldState extends State<CustomTextField> {
             obscureText: widget.isPassword ?? false,
             controller: widget.controller,
             onChanged: (value) => widget.onChange != null
-                ? widget.onChange!(value!)
-                : commonValidation(value!, widget.label!),
+                ? widget.onChange!(value)
+                : commonValidation(value, widget.label!),
             validator: (value) => widget.functionValidate != null
                 ? widget.functionValidate!(value!)
                 : commonValidation(value!, widget.label!),

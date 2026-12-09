@@ -1,13 +1,13 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
-import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
-import 'package:e_commerce_2/modules/auth/signin/signin_screen.dart';
 import 'package:toastification/toastification.dart';
 
-import 'package:e_commerce_2/widgets/bottom_nav.dart';
+import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
+import 'package:e_commerce_2/routes/app_routes.dart';
 
-logItem(dynamic item, {String? title = "Default Log Title"}) {
+
+void logItem(dynamic item, {String? title = "Default Log Title"}) {
   if (kDebugMode) {
     print(title);
     print(item);
@@ -29,10 +29,11 @@ bool isEmailValid(String email) {
   ).hasMatch(email);
 }
 
-logout() {
+Future<void> logout() async {
   LocalStorageHelper localStorageHelper = LocalStorageHelper();
-  localStorageHelper.clearAll();
-  Get.offAll(SigninScreen());
+  await localStorageHelper.clearAll();
+  // named route so SigninBinding runs and SigninController exists
+  Get.offAllNamed(Routes.signin);
 }
 
 

@@ -2,9 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_rating_bar/flutter_rating_bar.dart';
 import 'package:flutter_spinkit/flutter_spinkit.dart';
-import 'package:get/get_core/src/get_main.dart';
-import 'package:get/get_instance/src/extension_instance.dart';
-import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
+import 'package:get/get.dart';
 import 'package:skeletonizer/skeletonizer.dart';
 import 'package:awesome_bottom_bar/awesome_bottom_bar.dart';
 
@@ -19,11 +17,14 @@ import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
 import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
 import 'package:e_commerce_2/modules/screens/profile_screen.dart';
+import 'package:e_commerce_2/modules/screens/cart_screen.dart';
+import 'package:e_commerce_2/modules/screens/orders_screen.dart';
+import 'package:e_commerce_2/routes/app_routes.dart';
 
 const List<TabItem> _navItems = [
-  TabItem(icon: Icons.home_outlined, title: 'Home'),
-  TabItem(icon: Icons.search_outlined, title: 'Shop'),
-  TabItem(icon: Icons.bookmark_border_outlined, title: 'Order'),
+  TabItem(icon: Icons.storefront_outlined, title: 'Shop'),
+  TabItem(icon: Icons.shopping_cart_outlined, title: 'Cart'),
+  TabItem(icon: Icons.receipt_long_outlined, title: 'Orders'),
   TabItem(icon: Icons.person_outline, title: 'Profile'),
 ];
 
@@ -59,7 +60,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _productListController.getAllProducts();
   }
 
-  @override
   Widget _buildHomeTab(ProfileResponse? currentUser) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.center,
@@ -89,7 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     itemBuilder: (BuildContext context, int index) {
                       ProductCategory category =
                       _categoryController.productCategories[index];
-                      return CategoryPillWidget(category);
+                      return categoryPillWidget(category);
                     },
                   ),
                 ),
@@ -122,7 +122,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             }
 
                             var product = _productListController.products[index];
-                            return productItemWidget(product: product);
+                            return GestureDetector(
+                              onTap: () => Get.toNamed(Routes.productDetails, arguments: product),
+                              child: productItemWidget(product: product),
+                            );
                           },
                         ),
                       ),
@@ -143,8 +146,8 @@ class _HomeScreenState extends State<HomeScreen> {
       var currentUser = _userController.currentUser.value;
       final List<Widget> pages = [
         SingleChildScrollView(child: _buildHomeTab(currentUser)),
-        const Center(child: Text('Shop')),
-        const Center(child: Text('Order')),
+        const CartScreen(),
+        const OrdersScreen(),
         const ProfileScreen(), //links the onTap button in home_screen to route to profile screen and display its contents
       ];
       return Scaffold(
@@ -284,7 +287,7 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Padding CategoryPillWidget(ProductCategory category) {
+  Padding categoryPillWidget(ProductCategory category) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3.0),
       child: Obx(

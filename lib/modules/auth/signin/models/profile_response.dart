@@ -202,6 +202,8 @@ class ProfileResponse {
   Crypto? get crypto => _crypto;
   String? get role => _role;
 
+  Null get body => null;
+
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
     map['id'] = _id;

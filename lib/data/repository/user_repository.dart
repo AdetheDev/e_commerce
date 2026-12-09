@@ -1,14 +1,14 @@
-import 'package:get/get_connect/http/src/response/response.dart';
-import 'package:get/get_state_manager/src/rx_flutter/rx_disposable.dart';
 import 'package:e_commerce_2/utils/end_points.dart';
 
+import '../../modules/auth/signin/models/profile_response.dart';
 import '../api/api_client.dart';
 
-class UserRepository extends GetxService {
-  ApiClient apiClient = ApiClient(appbaseurl: ApiEndpoints.baseUrl);
+class UserRepository {
+  UserRepository(this._api);
+  final ApiClient _api;
 
-  Future<Response?> userProfile() async {
-    String url = ApiEndpoints.profile;
-    return apiClient.getRequest(url: url);
+  Future<ProfileResponse> userProfile() async {
+    final json = await _api.get(ApiEndpoints.profile);
+    return ProfileResponse.fromJson(json);
   }
 }

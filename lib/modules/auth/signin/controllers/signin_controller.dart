@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:toastification/toastification.dart';
@@ -11,16 +12,16 @@ import '../../../../utils/helpers/helper_function.dart';
 import 'package:e_commerce_2/routes/app_routes.dart';
 
 class SigninController  extends GetxController{
-  final AuthRepository _authRepository = Get.find<AuthRepository>();
-  final LocalStorageHelper _storageHelper = Get.find<LocalStorageHelper>();
-  final UserController userController = Get.find<UserController>();
+  SigninController(this._authRepository, this._storageHelper, this.userController);
+  final AuthRepository _authRepository;
+  final LocalStorageHelper _storageHelper;
+  final UserController userController;
 
   final formKey = GlobalKey<FormState>();
   final usernameController = TextEditingController();
   final passwordController = TextEditingController();
   final isLoading = false.obs;
 
-  new(AuthRepository find);
 
   @override
   void onClose() {
@@ -43,20 +44,13 @@ class SigninController  extends GetxController{
     );
 
     final response = await _authRepository.signIn(loginRequest);
-    final responseData = response?.body;
-
-    if (responseData == null) {
-      throw Exception('Empty response from server');
-    }
-
-    final signinResponse = SigninResponse.fromJson(responseData);
-    final token = signinResponse.accessToken;
+    final token = response.accessToken;
 
     if (token == null || token.isEmpty) {
       throw Exception('Authentication token missing');
     }
 
-    await _storageHelper.setAccessToken(token);
+    await _storageHelper.saveAccessToken(token);
     await userController.getUserProfile();
 
     clearFields();

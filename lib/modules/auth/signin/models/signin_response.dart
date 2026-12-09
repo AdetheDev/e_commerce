@@ -69,6 +69,7 @@ class SigninResponse {
   String? get gender => _gender;
   String? get image => _image;
 
+
   Map<String, dynamic> toJson() {
     final map = <String, dynamic>{};
     map['accessToken'] = _accessToken;

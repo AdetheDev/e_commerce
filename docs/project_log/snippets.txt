@@ -7,25 +7,29 @@ e_commerce_2/
 └── lib/
     ├── main.dart                 ← app entry point, global dependencies
     ├── routes/
-    │   ├── app_routes.dart       ← route NAMES ('/splash', '/signin', '/home')
+    │   ├── app_routes.dart       ← route NAMES (/splash, /signin, /signup, /home, /forgotPassword)
     │   └── app_pages.dart        ← route TABLE (name → screen + binding)
     ├── modules/                  ← one folder per feature
     │   ├── splash/               ← splash_screen, _binding, _controller
+    │   ├── auth/signup/          ← signup_screen, _controller, _binding
     │   ├── auth/signin/          ← signin_screen, signin_binding
     │   │   ├── controllers/      ← signin_controller, user_controller
     │   │   └── models/           ← signin_request, signin_response, profile_response
-    │   └── home/                 ← home_screen, home_screen_binding
-    │       ├── controllers/      ← home_screen_controller, product_list_controller,
-    │       │                       product_category_controllers
-    │       ├── models/           ← product_list_response, product_category,
-    │       │                       category_list_response
-    │       └── screens/          ← cart, product_details, profile, shop (EMPTY files)
+    │   ├── home/                 ← home_screen, home_screen_binding
+    │   │   ├── controllers/      ← home_screen_controller, product_list_controller,
+    │   │   │                       product_category_controllers
+    │   │   └── models/           ← product_list_response, product_category,
+    │   │                           category_list_response
+    │   └── screens/              ← cart, product_details, shop (EMPTY), profile
+    │       └── forgot_password/  ← screen, controller, binding
     ├── data/
     │   ├── api/api_client.dart   ← single place that talks HTTP
     │   └── repository/           ← auth_, user_, product_repository
     ├── utils/
     │   ├── end_points.dart       ← API base URL + paths
     │   ├── colors.dart           ← AppColors palette
+    │   ├── app_logo.dart         ← AppLogo brand mark
+    │   ├── forgot_password_logo.dart ← lock icon box
     │   ├── theme.dart            ← buildAppTheme() (currently not used)
     │   ├── formatters.dart       ← money/date helpers (currently not used)
     │   └── helpers/
@@ -33,6 +37,7 @@ e_commerce_2/
     │       └── local_storage_helper.dart← secure storage (token, user)
     └── widgets/
         ├── custom_button.dart    ← primary button with loading state
+        ├── custom_label_field.dart ← label + text box (sign-up form)
         ├── custom_textfield.dart ← reusable text field (used in home search)
         └── bottom_nav.dart       ← fully commented out (old bottom bar)
 ===== pubspec_deps =====
@@ -1597,3 +1602,792 @@ main()                                   lib/main.dart
    CategoryController.getCategories()  → GET /products/categories
    ProductListController.getAllProducts() → GET /products
  build(): Obx → Scaffold(IndexedStack[Home, Shop, Order, Profile], BottomBarDefault)
+
+===== colors_diff_2 =====
+@@ -2,8 +2,8 @@ import 'dart:ui';
+ 
+ abstract final class AppColors {
+-  static const seed = Color(0xFFDFE4DF);
++  static const seed = Color(0xFFDFDFDF);
+   static const primary = Color(0xFF1C2B48);
+   static const lightBackground = Color(0xFFFFFFFF);
+-  static const lightCard = Color(0xFF8C8C8C);
++  static const lightCard = Color(0xFFB1B1B1);
+   static const darkBackground = Color(0xFF0C0C0C);
+   static const borderColor = Color(0xFF1B221C);
+@@ -16,3 +16,5 @@ abstract final class AppColors {
+   static const hintColor = Color(0xFFDFDFDF);
+   static const text= Color(0xFF0C0C0C);
++  static const accent = Color(0xFFE79E08);
++  static const textBackground = Color(0xffa0b4f3);
+ }
+\ No newline at end of file
+
+===== button_diff =====
+@@ -24,5 +24,5 @@ class CustomButton extends StatelessWidget {
+     return SizedBox(
+       width: double.infinity,
+-      height: 55,
++      height: 40,
+       child: TextButton(
+         onPressed: onTap,
+@@ -36,5 +36,5 @@ class CustomButton extends StatelessWidget {
+           ],
+         ) : Container(
+-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(25.0)),
++          decoration: BoxDecoration(borderRadius: BorderRadius.circular(12.0)),
+           child: Text(buttonText, style: TextStyle(color: textColor, fontSize: 16)),
+         ),
+
+===== app_logo =====
+import 'package:flutter/material.dart';
+import 'package:e_commerce_2/utils/colors.dart';
+
+class AppLogo extends StatelessWidget {
+  const AppLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: AppColors.primary,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(
+            Icons.shopping_bag_outlined,
+            color: AppColors.accent,
+            size: 20,
+          ),
+        ),
+        const SizedBox(width: 12),
+        Text(
+          'ShopEase',
+          style: TextStyle(
+            fontSize: 24,
+            fontWeight: FontWeight.w800,
+            color: AppColors.text,
+          ),
+        ),
+      ],
+    );
+  }
+}
+===== forgot_logo =====
+import 'package:flutter/material.dart';
+import 'package:e_commerce_2/utils/colors.dart';
+
+class ForgotPasswordLogo extends StatelessWidget {
+  const ForgotPasswordLogo({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 48,
+      height: 40,
+      decoration: BoxDecoration(
+        color: AppColors.seed,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(
+        Icons.lock,
+        color: AppColors.primary,
+        size: 24,
+      ),
+    );
+  }
+}
+===== label_field =====
+import 'package:flutter/material.dart';
+
+import '../utils/colors.dart';
+
+
+Widget buildLabeledField({
+  required String label,
+  required TextEditingController controller,
+  String? hintText,
+  TextInputType? keyboardType,
+  bool obscureText = false,
+}) {
+  return Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        label,
+        style: const TextStyle(
+          fontSize: 15,
+          fontFamily: 'Poppins-Regular',
+          fontWeight: FontWeight.bold,
+          color: AppColors.primary,
+        ),
+      ),
+      const SizedBox(height: 8),
+      TextFormField(
+        controller: controller,
+        keyboardType: keyboardType,
+        obscureText: obscureText,
+        style: const TextStyle(
+          fontSize: 12,
+          fontFamily: 'Poppins-Regular',
+          fontWeight: FontWeight.bold,
+          color: AppColors.text,
+        ),
+        decoration: InputDecoration(
+          hintText: hintText,
+          filled: true,
+          fillColor: const Color(0xFFF8FAFC),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 18,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFF94A3B8), width: 1.5),
+          ),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+===== splash_diff =====
+@@ -4,2 +4,4 @@ import 'package:e_commerce_2/modules/splash/splash_screen_controller.dart';
+ 
++import '../../utils/app_logo.dart';
++
+ class SplashScreen extends GetView<SplashScreenController> {
+@@ -11,8 +13,7 @@ class SplashScreen extends GetView<SplashScreenController> {
+     controller;
+-    return Scaffold(
+-      body: Center(
+-        child: FlutterLogo(
+-          size: 100,
+-          style: FlutterLogoStyle.markOnly
+-        )
++    return const Scaffold(
++      body: SafeArea(
++        child: Center(
++          child: AppLogo(),
++        ),
+       ),
+
+===== signin_diff =====
+@@ -7,2 +7,4 @@ import 'package:e_commerce_2/utils/colors.dart';
+ import 'package:e_commerce_2/widgets/custom_button.dart';
++import 'package:e_commerce_2/utils/app_logo.dart';
++import 'package:e_commerce_2/routes/app_routes.dart';
+ 
+@@ -19,18 +21,5 @@ class SigninScreen extends GetView<SigninController> {
+       appBar: AppBar(
+-        title: const Row(
+-          mainAxisSize: MainAxisSize.min,
+-          children: [
+-            Icon(Icons.storefront),
+-            SizedBox(width: 8),
+-            Text('ShopEase',
+-              style: TextStyle(
+-                  fontFamily: 'Poppins',
+-                  fontWeight: FontWeight.w700,
+-                  fontSize: 15
+-              ),
+-            )
+-          ],
+-        )
++        title: const AppLogo(),
+       ),
+-      body: Container(
++      body: SafeArea(
+         child: Padding(
+@@ -61,3 +50,2 @@ class SigninScreen extends GetView<SigninController> {
+                   width: double.infinity,
+-                  padding: const EdgeInsets.all(16),
+                   child: Center(
+@@ -98,5 +86,4 @@ class SigninScreen extends GetView<SigninController> {
+                           child: TextButton(
+-                            onPressed: () {
++                            onPressed: () => Get.toNamed(Routes.forgotPassword),
+                               // Navigate to forgot password route
+-                            },
+                             child: const Text('Forgot password?',
+@@ -115,2 +102,62 @@ class SigninScreen extends GetView<SigninController> {
+                             )
++                        ),
++                        const SizedBox(height: 15),
++                        Container(
++                          width: double.infinity,
++                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
++                          decoration: BoxDecoration(
++                            color: AppColors.textBackground.withValues(alpha: 0.12),
++                            borderRadius: BorderRadius.circular(12),
++                          ),
++                          child: const Row(
++                           mainAxisAlignment: MainAxisAlignment.center,
++                            children: [
++                              Icon(
++                                Icons.info_outline_rounded,
++                                size: 18,
++                                color: AppColors.primary,
++                              ),
++                              SizedBox(width: 8),
++                              Flexible(
++                                child: Text(
++                                  'Demo Account: emilys / emilyspass (tap to fill)',
++                                  style: TextStyle(
++                                    fontFamily: 'Poppins',
++                                    fontWeight: FontWeight.bold,
++                                    color: AppColors.primary,
++                                    fontSize: 10,
++                                  ),
++                                ),
++                              ),
++                            ],
++                          ),
++                        ),
++                        const SizedBox(height: 200),
++                        Container(
++                          width: double.infinity,
++                          padding: const EdgeInsets.only(bottom: 16),
++                          child: Row(
++                            mainAxisAlignment: MainAxisAlignment.center,
++                            children: [
++                              const Text("Don't have an account?",
++                              style: TextStyle(
++                                fontSize: 12,
++                                fontFamily: 'Poppins-Regular',
++                                fontWeight: FontWeight(500),
++                                color: AppColors.lightCard
++                              ),
++                              ),
++                              TextButton(
++                                onPressed: () => Get.toNamed(Routes.signup),
++                                child: const Text(
++                                  'Sign up',
++                                  style: TextStyle(
++                                    fontSize: 12,
++                                    fontWeight: FontWeight.w600,
++                                    color: AppColors.primary
++                                  ),
++                                ),
++                              ),
++                            ],
++                          )
+                         )
+
+===== signup_binding =====
+import 'package:get/get.dart';
+import 'package:e_commerce_2/modules/auth/signup/signup_controller.dart';
+import 'package:e_commerce_2/data/repository/auth_repository.dart';
+import 'package:e_commerce_2/data/api/api_client.dart';
+
+class SignupBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<AuthRepository>(
+          () => AuthRepository(Get.find<ApiClient>()),
+    );
+    Get.lazyPut<SignupController>(
+          () => SignupController(Get.find<AuthRepository>()),
+    );
+  }
+}
+===== signup_controller_top =====
+class SignupController  extends GetxController{
+  final AuthRepository _authRepository = Get.find<AuthRepository>();
+  final LocalStorageHelper _storageHelper = Get.find<LocalStorageHelper>();
+  final UserController userController = Get.find<UserController>();
+
+  final formKey = GlobalKey<FormState>();
+  final usernameController = TextEditingController();
+  final passwordController = TextEditingController();
+  final firstNameController = TextEditingController();
+  final lastNameController = TextEditingController();
+  final userNameController = TextEditingController();
+  final emailController = TextEditingController();
+  final confirmPasswordController = TextEditingController();
+
+  final isLoading = false.obs;
+
+  new(AuthRepository find);
+
+  @override
+  void onClose() {
+    usernameController.dispose();
+    passwordController.dispose();
+    super.onClose();
+  }
+
+===== signup_controller_login =====
+  Future<void> login() async {
+    if (formKey.currentState?.validate() != true) return;
+
+    final username = usernameController.text.trim();
+    final password = passwordController.text.trim();
+
+    isLoading.value = true;
+    try {
+
+===== forgot_controller =====
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+class ForgotPasswordController  extends GetxController{
+  final formKey = GlobalKey<FormState>();
+  final usernameController = TextEditingController();
+  final passwordController = TextEditingController();
+  final isLoading = false.obs;
+
+  @override
+  void onClose() {
+    usernameController.dispose();
+    passwordController.dispose();
+    super.onClose();
+  }
+}
+===== forgot_binding =====
+import 'package:get/get.dart';
+import 'package:e_commerce_2/modules/screens/forgot_password/forgot_password_controller.dart';
+
+
+class ForgotPasswordBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<ForgotPasswordController>(
+            () => ForgotPasswordController());
+  }
+}
+===== routes_diff_2 =====
+// ---- lib/routes/app_pages.dart
+@@ -7,4 +7,8 @@ import 'package:e_commerce_2/modules/auth/signin/signin_screen.dart';
+ import 'package:e_commerce_2/modules/auth/signin/signin_binding.dart';
+-
++import 'package:e_commerce_2/modules/auth/signup/signup_screen.dart';
++import '../modules/auth/signup/signup_binding.dart';
+ import '../modules/home/home_screen.dart';
++import 'package:e_commerce_2/modules/screens/forgot_password/forgot_password_screen.dart';
++
++import '../modules/screens/forgot_password/forgot_password_binding.dart';
+ 
+@@ -28,2 +32,12 @@ abstract class AppPages {
+     ),
++    GetPage(
++      name: Routes.signup,
++      page: () => const SignupScreen(),
++      binding: SignupBinding(),
++    ),
++    GetPage(
++      name: Routes.forgotPassword,
++      page: () => const ForgotPasswordScreen(),
++      binding: ForgotPasswordBinding(),
++    ),
+   ];
+// ---- lib/routes/app_routes.dart
+@@ -3,5 +3,5 @@ abstract class Routes {
+   static const signin = '/signin';
+-  //static const signup = '/signup';
++  static const signup = '/signup';
+   static const home = '/home';
+-  //static const addItem = '/addItem';
++  static const forgotPassword = '/forgotPassword';
+   //static const settings = '/settings';
+
+===== home_diff_2 =====
+@@ -20,2 +20,3 @@ import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
+ import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
++import 'package:e_commerce_2/modules/screens/profile_screen.dart';
+ 
+@@ -146,3 +147,3 @@ class _HomeScreenState extends State<HomeScreen> {
+         const Center(child: Text('Order')),
+-        const Center(child: Text('Profile')),
++        const ProfileScreen(), //links the onTap button in home_screen to route to profile screen and display its contents
+       ];
+@@ -175,3 +176,5 @@ class _HomeScreenState extends State<HomeScreen> {
+           Container(
+-            height: 180,
++            alignment: Alignment.topLeft,
++            padding: const EdgeInsets.all(10),
++            height: 150,
+             decoration: BoxDecoration(
+@@ -182,3 +185,23 @@ class _HomeScreenState extends State<HomeScreen> {
+                 ),
+-                image:product?.thumbnail == null ? null : DecorationImage(image: NetworkImage(product!.thumbnail!))
++                image:product?.thumbnail == null
++                    ? null
++                    : DecorationImage(
++                        image: NetworkImage(product!.thumbnail!),
++                        fit: BoxFit.cover,
++                ),
++            ),
++            child: Container(
++              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
++              decoration: BoxDecoration(
++                color: AppColors.danger,
++                borderRadius: BorderRadius.circular(8),
++              ),
++              child: const Text(
++                '-20%',
++                style: TextStyle(
++                  color: Colors.white,
++                  fontSize: 12,
++                  fontWeight: FontWeight.w600,
++                ),
++              ),
+             ),
+
+===== profile_screen =====
+import 'package:flutter/material.dart';
+
+import '../../utils/colors.dart';
+
+
+class ProfileScreen extends StatelessWidget{
+  const ProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context){
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Profile',
+          style: TextStyle(
+            color: AppColors.primary,
+            fontSize: 20,
+            fontWeight: FontWeight.bold,
+          ),
+        )
+      ),
+      body: Container(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(color: const Color(0xFFF1F5F9)),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withOpacity(0.03),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 36,
+                            backgroundColor: const Color(0xFFF1F5F9),
+                            child: const Text(
+                              'E', // or dynamic initial from user name, e.g. name.isNotEmpty ? name[0].toUpperCase() : '?'
+                              style: TextStyle(
+                                fontSize: 28,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 18),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: const [
+                                Text(
+                                  'Emily Johnson',
+                                  style: TextStyle(
+                                    fontSize: 22,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                    fontFamily: 'Poppins-Regular',
+                                    height: 1.2,
+                                  ),
+                                ),
+                                SizedBox(height: 4),
+                                Text(
+                                  '@emilys',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w400,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'emily.johnson@x.dummyjson.com',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w400,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                ],
+              )
+            ],
+          )
+        )
+      ),
+    );
+  }
+}
+===== profile_wip_diff =====
+@@ -49,3 +49,3 @@ class ProfileScreen extends StatelessWidget{
+                             child: const Text(
+-                              'E', // or dynamic initial from user name, e.g. name.isNotEmpty ? name[0].toUpperCase() : '?'
++                              'E',
+                               style: TextStyle(
+
+===== housekeeping_diff =====
+// ---- lib/modules/home/home_screen_binding.dart
+@@ -1,2 +1 @@
+-import 'package:flutter/material.dart';
+ import 'package:get/get.dart';
+// ---- pubspec.yaml
+@@ -71,4 +71,4 @@ flutter:
+   # To add assets to your application, add an assets section, like this:
+-  # assets:
+-  #   - images/a_dot_burr.jpeg
++  assets:
++      - assets/images/
+   #   - images/a_dot_ham.jpeg
+
+===== signup_fields =====
+                  buildLabeledField(
+                    label: 'Username',
+                    controller: controller.userNameController,
+                  ),
+                  const SizedBox(height: 12),
+                  buildLabeledField(
+                    label: 'Email',
+                    controller: controller.emailController,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 12),
+                  buildLabeledField(
+                    label: 'Password',
+                    controller: controller.passwordController,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height: 12),
+                  buildLabeledField(
+                    label: 'Confirm Password',
+                    controller: controller.confirmPasswordController,
+                    keyboardType: TextInputType.emailAddress,
+                  ),
+                  const SizedBox(height:18),
+                  Obx(
+                          () => CustomButton(
+                        buttonText: 'Create account',
+                        isLoading: controller.isLoading.value,
+                        //onTap: handleLogin,
+                      )
+                  ),
+
+===== signup_footer =====
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text("Don't have an account?",
+                            style: TextStyle(
+                                fontSize: 12,
+                                fontFamily: 'Poppins-Regular',
+                                fontWeight: FontWeight(500),
+                                color: AppColors.lightCard
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: () => Get.toNamed(Routes.signup),
+                            child: const Text(
+                              'Sign up',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.primary
+                              ),
+                            ),
+                          ),
+
+===== forgot_field =====
+                         _buildTextField(
+                           textController: controller.passwordController,
+                           hintText: 'Enter your email',
+                           prefixIcon: CupertinoIcons.mail,
+                           obscureText: true,
+                         ),
+                         SizedBox(height: 10),
+                         Obx(
+                                 () => CustomButton(
+                               buttonText: 'Send reset link',
+                               isLoading: controller.isLoading.value,
+                               //onTap: ,
+                             )
+                         ),
+
+===== home_diff_3 =====
+@@ -4,5 +4,3 @@ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+ import 'package:flutter_spinkit/flutter_spinkit.dart';
+-import 'package:get/get_core/src/get_main.dart';
+-import 'package:get/get_instance/src/extension_instance.dart';
+-import 'package:get/get_state_manager/src/rx_flutter/rx_obx_widget.dart';
++import 'package:get/get.dart';
+ import 'package:skeletonizer/skeletonizer.dart';
+@@ -21,7 +19,10 @@ import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dar
+ import 'package:e_commerce_2/modules/screens/profile_screen.dart';
++import 'package:e_commerce_2/modules/screens/cart_screen.dart';
++import 'package:e_commerce_2/modules/screens/orders_screen.dart';
++import 'package:e_commerce_2/routes/app_routes.dart';
+ 
+ const List<TabItem> _navItems = [
+-  TabItem(icon: Icons.home_outlined, title: 'Home'),
+-  TabItem(icon: Icons.search_outlined, title: 'Shop'),
+-  TabItem(icon: Icons.bookmark_border_outlined, title: 'Order'),
++  TabItem(icon: Icons.storefront_outlined, title: 'Shop'),
++  TabItem(icon: Icons.shopping_cart_outlined, title: 'Cart'),
++  TabItem(icon: Icons.receipt_long_outlined, title: 'Orders'),
+   TabItem(icon: Icons.person_outline, title: 'Profile'),
+@@ -61,3 +62,2 @@ class _HomeScreenState extends State<HomeScreen> {
+ 
+-  @override
+   Widget _buildHomeTab(ProfileResponse? currentUser) {
+@@ -91,3 +91,3 @@ class _HomeScreenState extends State<HomeScreen> {
+                       _categoryController.productCategories[index];
+-                      return CategoryPillWidget(category);
++                      return categoryPillWidget(category);
+                     },
+@@ -124,3 +124,6 @@ class _HomeScreenState extends State<HomeScreen> {
+                             var product = _productListController.products[index];
+-                            return productItemWidget(product: product);
++                            return GestureDetector(
++                              onTap: () => Get.toNamed(Routes.productDetails, arguments: product),
++                              child: productItemWidget(product: product),
++                            );
+                           },
+@@ -145,4 +148,4 @@ class _HomeScreenState extends State<HomeScreen> {
+         SingleChildScrollView(child: _buildHomeTab(currentUser)),
+-        const Center(child: Text('Shop')),
+-        const Center(child: Text('Order')),
++        const CartScreen(),
++        const OrdersScreen(),
+         const ProfileScreen(), //links the onTap button in home_screen to route to profile screen and display its contents
+@@ -286,3 +289,3 @@ class _HomeScreenState extends State<HomeScreen> {
+ 
+-  Padding CategoryPillWidget(ProductCategory category) {
++  Padding categoryPillWidget(ProductCategory category) {
+     return Padding(
+
+===== logout_diff =====
+@@ -3,9 +3,9 @@ import 'package:flutter/foundation.dart';
+ import 'package:get/get.dart';
+-import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
+-import 'package:e_commerce_2/modules/auth/signin/signin_screen.dart';
+ import 'package:toastification/toastification.dart';
+ 
+-import 'package:e_commerce_2/widgets/bottom_nav.dart';
++import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
++import 'package:e_commerce_2/routes/app_routes.dart';
++
+ 
+-logItem(dynamic item, {String? title = "Default Log Title"}) {
++void logItem(dynamic item, {String? title = "Default Log Title"}) {
+   if (kDebugMode) {
+@@ -31,6 +31,7 @@ bool isEmailValid(String email) {
+ 
+-logout() {
++Future<void> logout() async {
+   LocalStorageHelper localStorageHelper = LocalStorageHelper();
+-  localStorageHelper.clearAll();
+-  Get.offAll(SigninScreen());
++  await localStorageHelper.clearAll();
++  // named route so SigninBinding runs and SigninController exists
++  Get.offAllNamed(Routes.signin);
+ }
+
+===== routes_diff_3 =====
+// ---- lib/routes/app_pages.dart
+@@ -13,0 +14,4 @@ import '../modules/screens/forgot_password/forgot_password_binding.dart';
++import 'package:e_commerce_2/modules/screens/product_details_screen.dart';
++import 'package:e_commerce_2/modules/screens/checkout_screen.dart';
++import 'package:e_commerce_2/modules/screens/order_success_screen.dart';
++import 'package:e_commerce_2/modules/screens/order_details_screen.dart';
+@@ -42,0 +47,16 @@ abstract class AppPages {
++    GetPage(
++      name: Routes.productDetails,
++      page: () => const ProductDetailsScreen(),
++    ),
++    GetPage(
++      name: Routes.checkout,
++      page: () => const CheckoutScreen(),
++    ),
++    GetPage(
++      name: Routes.orderSuccess,
++      page: () => const OrderSuccessScreen(),
++    ),
++    GetPage(
++      name: Routes.orderDetails,
++      page: () => const OrderDetailsScreen(),
++    ),
+// ---- lib/routes/app_routes.dart
+@@ -6,0 +7,4 @@ abstract class Routes {
++  static const productDetails = '/productDetails';
++  static const checkout = '/checkout';
++  static const orderSuccess = '/orderSuccess';
++  static const orderDetails = '/orderDetails';
+
+===== profile_logout =====
+  void _confirmLogout() {
+    Get.dialog(
+      AlertDialog(
+        title: const Text('Log out?'),
+        content: const Text('You will need to sign in again to continue shopping.'),
+        actions: [
+          TextButton(
+            onPressed: () => Get.back(),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.subtitle)),
+          ),
+          TextButton(
+            onPressed: () {
+              Get.back();
+              logout();
+            },
+            child: const Text('Log out', style: TextStyle(color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+  }
+
+===== main_wip_diff =====
+@@ -3,0 +4 @@ import 'package:get_storage/get_storage.dart';
++import 'package:shared_preferences/shared_preferences.dart';
+@@ -4,0 +6 @@ import 'package:toastification/toastification.dart';
++import 'package:dio/dio.dart';
+@@ -18,0 +21 @@ Future<void> main() async {
++  await SharedPreferences.getInstance();
+@@ -23,0 +27 @@ Future<void> main() async {
++  Get.put(SharedPreferences, permanent: true);

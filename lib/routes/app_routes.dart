@@ -4,5 +4,9 @@ abstract class Routes {
   static const signup = '/signup';
   static const home = '/home';
   static const forgotPassword = '/forgotPassword';
+  static const productDetails = '/productDetails';
+  static const checkout = '/checkout';
+  static const orderSuccess = '/orderSuccess';
+  static const orderDetails = '/orderDetails';
   //static const settings = '/settings';
 }

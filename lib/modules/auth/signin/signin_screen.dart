@@ -46,7 +46,7 @@ class SigninScreen extends GetView<SigninController> {
               const SizedBox(height: 10),
               Form(
                 key: controller.formKey,
-                child: Container(
+                child: SizedBox(
                   width: double.infinity,
                   child: Center(
                     child: Column(
