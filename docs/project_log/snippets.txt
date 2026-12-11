@@ -23,7 +23,8 @@ e_commerce_2/
     │   └── screens/              ← cart, product_details, shop (EMPTY), profile
     │       └── forgot_password/  ← screen, controller, binding
     ├── data/
-    │   ├── api/api_client.dart   ← single place that talks HTTP
+    │   ├── api/api_client.dart   ← single place that talks HTTP (Dio since 27991a8)
+    │   ├── api/api_exceptions.dart ← ApiException: one error type with a user-safe message
     │   └── repository/           ← auth_, user_, product_repository
     ├── utils/
     │   ├── end_points.dart       ← API base URL + paths
@@ -34,7 +35,8 @@ e_commerce_2/
     │   ├── formatters.dart       ← money/date helpers (currently not used)
     │   └── helpers/
     │       ├── helper_function.dart     ← logItem, logout, showSnackBar, email checks
-    │       └── local_storage_helper.dart← secure storage (token, user)
+    │       ├── local_storage_helper.dart← secure storage (token, user)
+    │       └── shared_preferences_helper.dart ← PreferencesHelper: cart + API cache
     └── widgets/
         ├── custom_button.dart    ← primary button with loading state
         ├── custom_label_field.dart ← label + text box (sign-up form)
@@ -2391,3 +2393,1245 @@ class ProfileScreen extends StatelessWidget{
 +  await SharedPreferences.getInstance();
 @@ -23,0 +27 @@ Future<void> main() async {
 +  Get.put(SharedPreferences, permanent: true);
+
+===== dio_api_client =====
+class ApiConfig {
+  static const baseUrl = 'https://dummyjson.com';
+  static const timeout = Duration(seconds: 15);
+}
+
+/// Thin wrapper around Dio. Every request goes through [_request], so all
+/// network errors come out as a single [ApiException] type.
+class ApiClient {
+  ApiClient({required String appbaseurl, required LocalStorageHelper storageHelper}) : _dio = Dio(BaseOptions(
+      baseUrl: ApiConfig.baseUrl,
+      connectTimeout: ApiConfig.timeout,
+      receiveTimeout: ApiConfig.timeout,
+      sendTimeout: ApiConfig.timeout,
+      headers: {'Accept': 'application/json'})) {
+    _dio.interceptors.addAll([
+      // Attaches the auth token (if any) to every request.
+      InterceptorsWrapper(
+        onRequest: (options, handler) {
+          if (token != null) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(options);
+        },
+      ),
+      // Logs requests/responses in debug builds only.
+      if (kDebugMode) LogInterceptor(requestBody: true, responseBody: true),
+    ]);
+  }
+
+  final Dio _dio;
+
+  /// Set this after login; the interceptor above will send it.
+  String? token;
+
+  Future<dynamic> get(String path, {Map<String, dynamic>? query}) =>
+      _request(() => _dio.get(path, queryParameters: query));
+
+  Future<dynamic> post(String path, {Object? data, required bool auth}) =>
+      _request(() => _dio.post(path, data: data));
+
+  Future<dynamic> put(String path, {Object? data}) =>
+      _request(() => _dio.put(path, data: data));
+
+  Future<dynamic> delete(String path) => _request(() => _dio.delete(path));
+
+  Future<dynamic> _request(Future<Response<dynamic>> Function() call) async {
+    try {
+      final response = await call();
+      return response.data;
+    } on DioException catch (e) {
+      throw ApiException.fromDio(e);
+    }
+  }
+}
+
+===== api_exception_head =====
+/// One error type for the whole app, with a message that is safe to show users.
+class ApiException implements Exception {
+  ApiException(this.message, {this.statusCode});
+
+  final String message;
+  final int? statusCode;
+
+  factory ApiException.fromDio(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+        return ApiException('The connection timed out. Please try again.');
+      case DioExceptionType.connectionError:
+        return ApiException('No internet connection. Check your network.');
+      case DioExceptionType.badResponse:
+        final code = e.response?.statusCode;
+        final data = e.response?.data;
+        return ApiException(_messageFor(code), statusCode: code);
+      case DioExceptionType.cancel:
+        return ApiException('The request was cancelled.');
+      default:
+        return ApiException('Something went wrong. Please try again.');
+    }
+  }
+
+  bool get isNetworkError =>
+      statusCode == null || statusCode == 408 || statusCode == 504;
+
+===== getconnect_get_before =====
+  /// GET REQUEST
+  /// ---------------------------
+  Future<Response?> getRequest({required String url}) async {
+    try {
+      logItem(url);
+
+      final headers = await _buildHeaders();
+
+      logItem(headers, title: "My header");
+      final response = await get(url, headers: headers);
+
+      if (response.statusCode == 401) {
+        logout();
+      }
+
+      print(response.body.toString());
+      return response;
+    } catch (e) {
+      print(e.toString());
+      throw Exception(e);
+    }
+  }
+
+===== product_repository_dio =====
+import 'package:e_commerce_2/utils/end_points.dart';
+import '../../modules/home/models/product_category.dart';
+import '../../modules/home/models/product_list_response.dart';
+import '../../utils/helpers/shared_preferences_helper.dart';
+import '../api/api_client.dart';
+import '../api/api_exceptions.dart';
+
+class ProductRepository {
+  ProductRepository(this._api, this._prefs);
+  final ApiClient _api;
+  final PreferencesHelper _prefs;
+
+  static const Duration _cacheAge = Duration(minutes: 30);
+
+  Future<List<Products>> productList({bool forceRefresh = false}) async {
+    final json = await _cachedGet(
+        ApiEndpoints.products, PreferencesHelper.productsCacheKey, forceRefresh);
+    return ProductListResponse.fromJson(json).products ?? [];
+  }
+
+  Future<List<ProductCategory>> productCategories({bool forceRefresh = false}) async {
+    final json = await _cachedGet(
+        ApiEndpoints.productCategories, PreferencesHelper.categoriesCacheKey, forceRefresh);
+    return (json as List).map((e) => ProductCategory.fromJson(e)).toList();
+  }
+
+  // Filtered lists change with every tap, so they are not cached.
+  Future<List<Products>> productsByCategory(String slug) async {
+    final json = await _api.get('${ApiEndpoints.productsByCategory}/$slug');
+    return ProductListResponse.fromJson(json).products ?? [];
+  }
+
+  Future<dynamic> _cachedGet(String path, String cacheKey, bool forceRefresh) async {
+    if (!forceRefresh) {
+      final fresh = _prefs.readCache(cacheKey, maxAge: _cacheAge);
+      if (fresh != null) return fresh;
+    }
+    try {
+      final json = await _api.get(path);
+      await _prefs.writeCache(cacheKey, json);
+      return json;
+    } on ApiException catch (e) {
+      final stale = _prefs.readCache(cacheKey); // any age
+      if (e.isNetworkError && stale != null) return stale;
+      rethrow;
+    }
+  }
+}
+
+===== auth_user_repo_dio =====
+// auth_repository.dart
+  AuthRepository(this._api);
+  final ApiClient _api;
+
+  Future<SigninResponse> signIn(SigninRequest body) async {
+    final json = await _api.post(ApiEndpoints.login, data: body.toJson(), auth: false);
+    return SigninResponse.fromJson(json);
+  }
+}
+// user_repository.dart
+class UserRepository {
+  UserRepository(this._api);
+  final ApiClient _api;
+
+  Future<ProfileResponse> userProfile() async {
+    final json = await _api.get(ApiEndpoints.profile);
+    return ProfileResponse.fromJson(json);
+  }
+}
+
+===== prefs_helper_head =====
+/// NON-SENSITIVE data only: cart, cached API responses, simple settings.
+/// Stored in plain text. Never put tokens, passwords or the profile here.
+class PreferencesHelper {
+  PreferencesHelper._(this._prefs);
+
+  final SharedPreferencesWithCache _prefs;
+
+  // Every key this app uses. Adding a key? Add it here too, or reads return null.
+  static const String cartKey = 'cart_items';
+  static const String productsCacheKey = 'cache_products';
+  static const String categoriesCacheKey = 'cache_categories';
+  static const Set<String> _allKeys = {cartKey, productsCacheKey, categoriesCacheKey};
+
+  /// Call once in main() before runApp.
+  static Future<PreferencesHelper> create() async {
+    final prefs = await SharedPreferencesWithCache.create(
+      cacheOptions: const SharedPreferencesWithCacheOptions(allowList: _allKeys),
+    );
+    return PreferencesHelper._(prefs);
+  }
+  // ...
+  // ---------------- cache with a timestamp ----------------
+  Future<void> writeCache(String key, Object? json) => _prefs.setString(
+    key,
+    jsonEncode({'savedAt': DateTime.now().millisecondsSinceEpoch, 'data': json}),
+  );
+
+  /// Returns the cached JSON, or null if there is none or it is older than [maxAge].
+  /// Leave [maxAge] null to accept any age (used as an offline fallback).
+  dynamic readCache(String key, {Duration? maxAge}) {
+    final raw = _prefs.getString(key);
+    if (raw == null) return null;
+    final entry = jsonDecode(raw) as Map<String, dynamic>;
+    final savedAt = DateTime.fromMillisecondsSinceEpoch(entry['savedAt'] as int);
+    if (maxAge != null && DateTime.now().difference(savedAt) > maxAge) return null;
+    return entry['data'];
+  }
+
+===== secure_storage_helper =====
+/// SENSITIVE data only: tokens and the signed-in user's profile.
+
+class LocalStorageHelper {
+  LocalStorageHelper({FlutterSecureStorage? storage})
+      : _storage = storage ?? const FlutterSecureStorage();
+
+  final FlutterSecureStorage _storage;
+
+  static const String _accessToken = 'access_token';
+  static const String _refreshToken = 'refresh_token';
+  static const String _userProfile = 'user_profile';
+
+  // ---- tokens
+  Future<void> setTokens({required String accessToken, String? refreshToken}) async {
+    await _storage.write(key: _accessToken, value: accessToken);
+    if (refreshToken != null) {
+      await _storage.write(key: _refreshToken, value: refreshToken);
+    }
+  }
+
+  Future<String?> getAccessToken() => _read(_accessToken);
+  Future<String?> getRefreshToken() => _read(_refreshToken);
+  // ...
+  // ---- logout
+  Future<void> clearAll() => _storage.deleteAll();
+
+  Future<String?> _read(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } catch (e) {
+      logItem(e, title: 'Secure storage read failed');
+      return null;
+    }
+  }
+
+  Future<void> saveAccessToken(String token) async {
+    await _storage.write(key: _accessToken, value: token);
+  }
+}
+===== main_dio_diff =====
+@@ -1,6 +1,8 @@
++import 'package:e_commerce_2/utils/helpers/shared_preferences_helper.dart';
+ import 'package:flutter/material.dart';
+ import 'package:get/get.dart';
+ import 'package:get_storage/get_storage.dart';
++import 'package:shared_preferences/shared_preferences.dart';
+ import 'package:toastification/toastification.dart';
+ 
+ import 'package:e_commerce_2/routes/app_routes.dart';
+@@ -9,6 +11,8 @@ import 'package:e_commerce_2/data/api/api_client.dart';
+ import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
+ import 'package:e_commerce_2/modules/auth/signin/controllers/user_controller.dart';
+ 
++import 'data/repository/user_repository.dart';
++
+ 
+ 
+ 
+@@ -16,11 +20,25 @@ Future<void> main() async {
+   WidgetsFlutterBinding.ensureInitialized();
+ 
+   await GetStorage.init();
++  final prefs = await SharedPreferences.getInstance();
+ 
+   //Register app wide local dependencies
+-  Get.put(ApiClient(appbaseurl: 'https://dummyjson.com/'), permanent: true);
+-  Get.put<LocalStorageHelper>(LocalStorageHelper(), permanent: true);
++  final prefsHelper = await PreferencesHelper.create();
++  Get.put<PreferencesHelper>(prefsHelper, permanent: true);
++  Get.lazyPut<LocalStorageHelper>(
++        () => LocalStorageHelper(),
++    fenix: true,
++  );
++  Get.lazyPut<ApiClient>(
++        () => ApiClient(storageHelper: Get.find<LocalStorageHelper>(), appbaseurl: 'https://dummyjson.com/'),
++    fenix: true,
++  );
++  Get.lazyPut<UserRepository>(
++        () => UserRepository(Get.find<ApiClient>()),
++    fenix: true,
++  );
+   Get.put<UserController>(UserController(), permanent: true);
++  Get.put<SharedPreferences>(prefs, permanent: true);
+ 
+ 
+   runApp(e_CommerceApp(
+
+===== bindings_dio_diff =====
+--- a/lib/modules/auth/signin/signin_binding.dart
++++ b/lib/modules/auth/signin/signin_binding.dart
+@@ -1,7 +1,11 @@
+ import 'package:get/get.dart';
+ import 'package:e_commerce_2/modules/auth/signin/controllers/signin_controller.dart';
+ import 'package:e_commerce_2/data/repository/auth_repository.dart';
+-import 'package:e_commerce_2/data/api/api_client.dart';
++
++import '../../../data/api/api_client.dart';
++import '../../../utils/helpers/local_storage_helper.dart';
++import 'controllers/user_controller.dart';
++
+ 
+ class SigninBinding extends Bindings {
+   @override
+@@ -9,8 +13,13 @@ class SigninBinding extends Bindings {
+     Get.lazyPut<AuthRepository>(
+           () => AuthRepository(Get.find<ApiClient>()),
+     );
++
+     Get.lazyPut<SigninController>(
+-          () => SigninController(Get.find<AuthRepository>()),
++          () => SigninController(
++        Get.find<AuthRepository>(),
++        Get.find<LocalStorageHelper>(),
++        Get.find<UserController>(),
++      ),
+     );
+   }
+ }
+--- a/lib/modules/auth/signup/signup_binding.dart
++++ b/lib/modules/auth/signup/signup_binding.dart
+@@ -1,14 +1,10 @@
+ import 'package:get/get.dart';
+ import 'package:e_commerce_2/modules/auth/signup/signup_controller.dart';
+ import 'package:e_commerce_2/data/repository/auth_repository.dart';
+-import 'package:e_commerce_2/data/api/api_client.dart';
+ 
+ class SignupBinding extends Bindings {
+   @override
+   void dependencies() {
+-    Get.lazyPut<AuthRepository>(
+-          () => AuthRepository(Get.find<ApiClient>()),
+-    );
+     Get.lazyPut<SignupController>(
+           () => SignupController(Get.find<AuthRepository>()),
+     );
+--- a/lib/modules/home/home_screen_binding.dart
++++ b/lib/modules/home/home_screen_binding.dart
+@@ -1,11 +1,23 @@
++import 'package:e_commerce_2/utils/helpers/shared_preferences_helper.dart';
+ import 'package:get/get.dart';
+ 
+ import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
+ 
++import '../../data/api/api_client.dart';
++import '../../data/repository/product_repository.dart';
++import '../../utils/helpers/shared_preferences_helper.dart';
++
+ 
+ class HomeScreenBinding extends Bindings {
+   @override
+   void dependencies() {
+     Get.lazyPut<HomeScreenController>(() => HomeScreenController());
++    Get.lazyPut<ProductRepository>(
++          () => ProductRepository(
++        Get.find<ApiClient>(),
++        Get.find<PreferencesHelper>(),
++      ),
++      fenix: true,
++    );
+   }
+ }
+
+===== signin_controller_dio_diff =====
+@@ -1,3 +1,4 @@
++import 'dart:convert';
+ import 'package:flutter/material.dart';
+ import 'package:get/get.dart';
+ import 'package:toastification/toastification.dart';
+@@ -11,16 +12,16 @@ import '../../../../utils/helpers/helper_function.dart';
+ import 'package:e_commerce_2/routes/app_routes.dart';
+ 
+ class SigninController  extends GetxController{
+-  final AuthRepository _authRepository = Get.find<AuthRepository>();
+-  final LocalStorageHelper _storageHelper = Get.find<LocalStorageHelper>();
+-  final UserController userController = Get.find<UserController>();
++  SigninController(this._authRepository, this._storageHelper, this.userController);
++  final AuthRepository _authRepository;
++  final LocalStorageHelper _storageHelper;
++  final UserController userController;
+ 
+   final formKey = GlobalKey<FormState>();
+   final usernameController = TextEditingController();
+   final passwordController = TextEditingController();
+   final isLoading = false.obs;
+ 
+-  new(AuthRepository find);
+ 
+   @override
+   void onClose() {
+@@ -43,20 +44,13 @@ class SigninController  extends GetxController{
+     );
+ 
+     final response = await _authRepository.signIn(loginRequest);
+-    final responseData = response?.body;
+-
+-    if (responseData == null) {
+-      throw Exception('Empty response from server');
+-    }
+-
+-    final signinResponse = SigninResponse.fromJson(responseData);
+-    final token = signinResponse.accessToken;
++    final token = response.accessToken;
+ 
+     if (token == null || token.isEmpty) {
+       throw Exception('Authentication token missing');
+     }
+ 
+-    await _storageHelper.setAccessToken(token);
++    await _storageHelper.saveAccessToken(token);
+     await userController.getUserProfile();
+ 
+     clearFields();
+
+===== body_bug_products =====
+// product_list_controller.dart (commit 27991a8)
+  Future<void> getAllProducts() async {
+
+    products.clear();
+
+    isLoading(true);
+    try {
+      var response = await _productRepository.productList();
+      isLoading(false);
+
+      products.value = ProductListResponse.fromJson(response.body).products!;
+
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    }
+  }
+  // ...
+extension on List<Products> {
+   get body => null;
+}
+
+// product_category_controllers.dart (commit 27991a8)
+    try {
+      var response = await _productRepository.productCategories();
+      isLoading(false);
+
+      productCategories.addAll(categoryFromJson(jsonEncode(response.body)));
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    }
+  }
+  // ...
+extension on List<ProductCategory> {
+  Object? get body => null;
+}
+
+===== body_bug_profile =====
+// user_controller.dart
+      isLoading(true);
+      var response = await _userRepo.userProfile();
+      isLoading(false);
+
+      ProfileResponse profile = ProfileResponse.fromJson(response.body);
+      _storageHelper.setUser(profile);
+
+      return profile;
+
+// profile_response.dart, line 205 (added in 27991a8)
+  Null get body => null;
+
+===== signup_token_bug =====
+      final response = await _authRepository.signIn(loginRequest);
+      final responseData = response.accessToken;
+
+      if (responseData == null) {
+        throw Exception('Empty response from server');
+      }
+
+      final signinResponse = SigninResponse.fromJson(responseData);
+      final token = signinResponse.accessToken;
+
+      if (token == null || token.isEmpty) {
+        throw Exception('Authentication token missing');
+      }
+
+      //await _storageHelper.setAccessToken(token);
+      await userController.getUserProfile();
+
+===== controllers_fix_wip_diff =====
+--- a/lib/modules/home/controllers/product_category_controllers.dart
++++ b/lib/modules/home/controllers/product_category_controllers.dart
+@@ -1,6 +1,5 @@
+-import 'dart:convert';
+-
+ import 'package:get/get.dart';
++
+ import 'package:e_commerce_2/data/repository/product_repository.dart';
+ import 'package:e_commerce_2/utils/helpers/helper_function.dart';
+ import 'package:e_commerce_2/modules/home/models/product_category.dart';
+@@ -27,7 +26,7 @@ class CategoryController extends GetxController {
+       var response = await _productRepository.productCategories();
+       isLoading(false);
+ 
+-      productCategories.addAll(categoryFromJson(jsonEncode(response.body)));
++      productCategories.addAll(await _productRepository.productCategories());
+     } catch (e) {
+       logItem(e.toString(), title: "Loading error");
+       showSnackBar(title: "Error", message: e.toString());
+@@ -35,6 +34,3 @@ class CategoryController extends GetxController {
+   }
+ }
+ 
+-extension on List<ProductCategory> {
+-  Object? get body => null;
+-}
+--- a/lib/modules/home/controllers/product_list_controller.dart
++++ b/lib/modules/home/controllers/product_list_controller.dart
+@@ -24,7 +24,7 @@ class ProductListController extends GetxController {
+       var response = await _productRepository.productList();
+       isLoading(false);
+ 
+-      products.value = ProductListResponse.fromJson(response.body).products!;
++      products.value = await _productRepository.productList();
+ 
+     } catch (e) {
+       logItem(e.toString(), title: "Loading error");
+@@ -39,16 +39,15 @@ class ProductListController extends GetxController {
+     isLoading(true);
+     try {
+       var response = await _productRepository.productsByCategory(category);
+-      isLoading(false);
+ 
+-      products.value = ProductListResponse.fromJson(response.body).products!;
++      products.value = await _productRepository.productList();
+     } catch (e) {
+       logItem(e.toString(), title: "Loading error");
+       showSnackBar(title: "Error", message: e.toString());
++    } finally {
++      isLoading(false);
+     }
+   }
+ }
+ 
+-extension on List<Products> {
+-   get body => null;
+-}
++
+
+===== cart_controller_wip =====
+// cart_screen_controller.dart
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+import '../../../utils/categories.dart';
+
+class CartScreenController extends GetxController{
+  final category = kCategories.first.obs;
+  final amountController = TextEditingController();
+  final selectedCategory = 'All'.obs;
+  final count = 1.obs;
+
+  @override
+  void onClose() {
+    amountController.dispose();
+    super.onClose();
+  }
+
+
+
+  void increment() => count.value++;
+
+  void decrement() {
+    if (count.value > 1) count.value--;
+  }
+
+  
+}
+
+// cart_screen_binding.dart
+class CartScreenBinding extends Bindings {
+  @override
+  void dependencies() {
+    Get.lazyPut<CartScreenController>(
+            () => CartScreenController());
+  }
+}
+
+===== cart_wiring_wip_diff =====
+--- a/lib/data/api/api_client.dart
++++ b/lib/data/api/api_client.dart
+@@ -13,7 +13,7 @@ class ApiConfig {
+ /// network errors come out as a single [ApiException] type.
+ class ApiClient {
+   ApiClient({required String appbaseurl, required LocalStorageHelper storageHelper}) : _dio = Dio(BaseOptions(
+-      baseUrl: ApiConfig.baseUrl,
++      baseUrl: appbaseurl,
+       connectTimeout: ApiConfig.timeout,
+       receiveTimeout: ApiConfig.timeout,
+       sendTimeout: ApiConfig.timeout,
+--- a/lib/main.dart
++++ b/lib/main.dart
+@@ -1,3 +1,4 @@
++import 'package:e_commerce_2/modules/screens/cart/cart_screen_controller.dart';
+ import 'package:e_commerce_2/utils/helpers/shared_preferences_helper.dart';
+ import 'package:flutter/material.dart';
+ import 'package:get/get.dart';
+@@ -38,6 +39,7 @@ Future<void> main() async {
+     fenix: true,
+   );
+   Get.put<UserController>(UserController(), permanent: true);
++  Get.put<CartScreenController>(CartScreenController(), permanent: true);
+   Get.put<SharedPreferences>(prefs, permanent: true);
+ 
+ 
+--- a/lib/routes/app_pages.dart
++++ b/lib/routes/app_pages.dart
+@@ -11,6 +11,8 @@ import '../modules/home/home_screen.dart';
+ import 'package:e_commerce_2/modules/screens/forgot_password/forgot_password_screen.dart';
+ 
+ import '../modules/home/home_screen_binding.dart';
++import '../modules/screens/cart/cart_screen.dart';
++import '../modules/screens/cart/cart_screen_binding.dart';
+ import '../modules/screens/forgot_password/forgot_password_binding.dart';
+ import 'package:e_commerce_2/modules/screens/product_details_screen.dart';
+ import 'package:e_commerce_2/modules/screens/checkout_screen.dart';
+@@ -61,5 +63,10 @@ abstract class AppPages {
+       name: Routes.orderDetails,
+       page: () => const OrderDetailsScreen(),
+     ),
++    GetPage(
++      name: Routes.cart,
++      page: () => const CartScreen(),
++      binding: CartScreenBinding(),
++    ),
+   ];
+ }
+--- a/lib/routes/app_routes.dart
++++ b/lib/routes/app_routes.dart
+@@ -8,5 +8,6 @@ abstract class Routes {
+   static const checkout = '/checkout';
+   static const orderSuccess = '/orderSuccess';
+   static const orderDetails = '/orderDetails';
++  static const cart = '/cart';
+   //static const settings = '/settings';
+ }
+\ No newline at end of file
+--- a/lib/modules/home/home_screen.dart
++++ b/lib/modules/home/home_screen.dart
+@@ -1,3 +1,4 @@
++import 'package:e_commerce_2/modules/screens/cart/cart_screen_controller.dart';
+ import 'package:flutter/cupertino.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter_rating_bar/flutter_rating_bar.dart';
+@@ -17,7 +18,7 @@ import 'package:e_commerce_2/utils/colors.dart';
+ import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
+ import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
+ import 'package:e_commerce_2/modules/screens/profile_screen.dart';
+-import 'package:e_commerce_2/modules/screens/cart_screen.dart';
++import 'package:e_commerce_2/modules/screens/cart/cart_screen.dart';
+ import 'package:e_commerce_2/modules/screens/orders_screen.dart';
+ import 'package:e_commerce_2/routes/app_routes.dart';
+ 
+@@ -40,6 +41,7 @@ class _HomeScreenState extends State<HomeScreen> {
+   final ProductListController _productListController = Get.put(ProductListController());
+   final CategoryController _categoryController = Get.put(CategoryController());
+   final HomeScreenController controller = Get.put(HomeScreenController());
++  final CartScreenController _counterController = Get.put(CartScreenController());
+   var searchController = TextEditingController();
+ 
+   @override
+@@ -226,24 +228,36 @@ class _HomeScreenState extends State<HomeScreen> {
+                   style: TextStyle(fontSize: 14),
+                 ),
+                 Row(
++                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                   children: [
+
+===== cart_stepper_wip =====
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          IconButton(
+                            onPressed: controller.decrement,
+                            icon: const Icon(Icons.remove_circle_outlined),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 15),
+                            child: Obx(
+                                  () => Text(
+                                '${controller.count.value}',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: controller.increment,
+                            icon: const Icon(Icons.add_circle_rounded),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+
+===== cart_item_v1 =====
+import 'package:e_commerce_2/modules/home/models/product_list_response.dart';
+
+class CartItem {
+  CartItem({
+    required this.productId,
+    required this.title,
+    required this.price,
+    this.thumbnail,
+    this.quantity = 1,
+  });
+
+  final int productId;
+  final String title;
+  final double price;
+  final String? thumbnail;
+  int quantity;
+
+  double get total => price * quantity;
+
+  factory CartItem.fromProduct(Products p) => CartItem(
+    productId: p.id!.toInt(),
+    title: p.title ?? '',
+    price: (p.price ?? 0).toDouble(),
+    thumbnail: p.thumbnail,
+  );
+
+  factory CartItem.fromJson(Map<String, dynamic> json) => CartItem(
+    productId: json['productId'] as int,
+    title: json['title'] as String,
+    price: (json['price'] as num).toDouble(),
+    thumbnail: json['thumbnail'] as String?,
+    quantity: json['quantity'] as int,
+  );
+
+  Map<String, dynamic> toJson() => {
+    'productId': productId,
+    'title': title,
+    'price': price,
+    'thumbnail': thumbnail,
+    'quantity': quantity,
+  };
+}
+
+===== cart_controller_v1 =====
+import 'dart:ui';
+import 'package:get/get.dart';
+
+import 'package:e_commerce_2/modules/screens/cart/cart_item.dart';
+import 'package:e_commerce_2/modules/home/models/product_list_response.dart';
+import 'package:e_commerce_2/utils/helpers/shared_preferences_helper.dart';
+
+class CartController extends GetxController {
+  final PreferencesHelper _prefs = Get.find<PreferencesHelper>();
+  final RxList<CartItem> items = <CartItem>[].obs;
+
+  int get count => items.fold(0, (sum, i) => sum + i.quantity);
+  double get total => items.fold(0.0, (sum, i) => sum + i.total);
+
+  VoidCallback? get increment => null;
+  VoidCallback? get decrement => null;
+
+
+  @override
+  void onInit() {
+    super.onInit();
+    items.assignAll(_prefs.readCart().map(CartItem.fromJson)); // restore
+    ever<List<CartItem>>(items, (_) => _save());                // auto-save
+  }
+
+  void add(Products product) {
+    final i = items.indexWhere((c) => c.productId == product.id);
+    if (i == -1) {
+      items.add(CartItem.fromProduct(product));
+    } else {
+      items[i].quantity++;
+      items.refresh(); // tell Obx and `ever` that an item inside changed
+    }
+  }
+
+  void decrease(int productId) {
+    final i = items.indexWhere((c) => c.productId == productId);
+    if (i == -1) return;
+    if (items[i].quantity > 1) {
+      items[i].quantity--;
+      items.refresh();
+    } else {
+      items.removeAt(i);
+    }
+  }
+
+  void remove(int productId) => items.removeWhere((c) => c.productId == productId);
+  void clear() => items.clear();
+
+  Future<void> _save() => _prefs.saveCart(items.map((c) => c.toJson()).toList());
+}
+
+===== cart_screen_buttons_v1 =====
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.start,
+                        children: [
+                          IconButton(
+                            onPressed: controller.decrement,
+                            icon: const Icon(Icons.remove_circle_outlined),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 15),
+                            child: Obx(
+                                  () => Text(
+                                '${controller.count}',
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: controller.increment,
+                            icon: const Icon(Icons.add_circle_rounded),
+                          ),
+                        ],
+
+===== token_interceptor_fix =====
+class ApiClient {
+  ApiClient({required String appbaseurl, required LocalStorageHelper storageHelper})
+      : _storageHelper = storageHelper,
+        _dio = Dio(BaseOptions(
+          baseUrl: appbaseurl,
+          connectTimeout: ApiConfig.timeout,
+          receiveTimeout: ApiConfig.timeout,
+          sendTimeout: ApiConfig.timeout,
+          headers: {'Accept': 'application/json'},
+        )) {
+    _dio.interceptors.addAll([
+      // Attaches the auth token (if any) to every request.
+      InterceptorsWrapper(
+        onRequest: (options, handler) async {
+          final token = await _storageHelper.getAccessToken();
+          if (token != null && token.isNotEmpty) {
+            options.headers['Authorization'] = 'Bearer $token';
+          }
+          handler.next(options);
+        },
+      ),
+      // Logs requests/responses in debug builds only.
+      if (kDebugMode) LogInterceptor(requestBody: true, responseBody: true),
+    ]);
+  }
+
+  final LocalStorageHelper _storageHelper;
+  final Dio _dio;
+
+===== user_controller_fix =====
+  final currentUser = Rxn<ProfileResponse>();
+
+  Future<ProfileResponse?> getUserProfile({bool? useLocal = false}) async {
+    try {
+      if (useLocal == true) {
+        final localUser = await _storageHelper.getUser();
+        if (localUser != null) {
+          currentUser.value = localUser;
+          return localUser;
+        }
+      }
+
+      isLoading(true);
+      final profile = await _userRepo.userProfile();
+      isLoading(false);
+
+      await _storageHelper.setUser(profile);
+      currentUser.value = profile;
+
+      return profile;
+    } catch (e) {
+      isLoading(false);
+      logItem(e, title: "Error fetching user profile");
+      return null;
+    }
+  }
+
+===== home_controllers_fix =====
+// product_list_controller.dart
+  Future<void> getAllProducts() async {
+
+    products.clear();
+
+    isLoading(true);
+    try {
+      products.value = await _productRepository.productList();
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    } finally {
+      isLoading(false);
+    }
+  }
+
+  Future<void> getProductsByCategory(String category) async {
+
+    products.clear();
+
+    isLoading(true);
+    try {
+      products.value = await _productRepository.productsByCategory(category);
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    } finally {
+      isLoading(false);
+    }
+  }
+
+// product_category_controllers.dart
+    isLoading(true);
+    try {
+      productCategories.addAll(await _productRepository.productCategories());
+    } catch (e) {
+      logItem(e.toString(), title: "Loading error");
+      showSnackBar(title: "Error", message: e.toString());
+    } finally {
+      isLoading(false);
+    }
+
+===== api_exception_fix =====
+      case DioExceptionType.badResponse:
+        final code = e.response?.statusCode;
+        final data = e.response?.data;
+        // DummyJSON explains 4xx errors in {"message": "..."}; prefer that text.
+        final serverMessage = data is Map ? data['message'] : null;
+        final message = (code != null && code < 500 && serverMessage is String && serverMessage.isNotEmpty)
+            ? serverMessage
+            : _messageFor(code);
+        return ApiException(message, statusCode: code);
+
+===== signup_token_fix =====
+      // signIn() already returns a parsed SigninResponse
+      final response = await _authRepository.signIn(loginRequest);
+      final token = response.accessToken;
+
+      if (token == null || token.isEmpty) {
+        throw Exception('Authentication token missing');
+      }
+
+      await _storageHelper.saveAccessToken(token);
+      await userController.getUserProfile();
+
+===== cart_controller_fix =====
+class CartController extends GetxController {
+  final PreferencesHelper _prefs = Get.find<PreferencesHelper>();
+  final RxList<CartItem> items = <CartItem>[].obs;
+
+  static const double shippingFee = 4.99;
+  static const double freeShippingFrom = 50;
+
+  int get count => items.fold(0, (sum, i) => sum + i.quantity);
+  double get subtotal => items.fold(0.0, (sum, i) => sum + i.total);
+  double get discount => items.fold(0.0, (sum, i) => sum + i.discount);
+  double get shipping =>
+      items.isEmpty || subtotal - discount >= freeShippingFrom ? 0 : shippingFee;
+  double get total => subtotal - discount + shipping;
+
+  /// How much more is needed for free shipping (0 when already free).
+  double get amountToFreeShipping {
+    final left = freeShippingFrom - (subtotal - discount);
+    return items.isEmpty || left <= 0 ? 0 : left;
+  }
+
+  @override
+  void onInit() {
+    super.onInit();
+    items.assignAll(_prefs.readCart().map(CartItem.fromJson)); // restore
+    ever<List<CartItem>>(items, (_) => _save());                // auto-save
+  }
+
+  void add(Products product, {int quantity = 1}) {
+    final i = items.indexWhere((c) => c.productId == product.id);
+    if (i == -1) {
+      items.add(CartItem.fromProduct(product, quantity: quantity));
+    } else {
+      items[i].quantity += quantity;
+      items.refresh(); // tell Obx and `ever` that an item inside changed
+    }
+  }
+
+  void increase(int productId) {
+    final i = items.indexWhere((c) => c.productId == productId);
+    if (i == -1) return;
+    items[i].quantity++;
+    items.refresh();
+  }
+
+  void decrease(int productId) {
+    final i = items.indexWhere((c) => c.productId == productId);
+    if (i == -1) return;
+    if (items[i].quantity > 1) {
+      items[i].quantity--;
+      items.refresh();
+    } else {
+      items.removeAt(i);
+    }
+  }
+
+  void remove(int productId) => items.removeWhere((c) => c.productId == productId);
+  void clear() => items.clear();
+
+===== cart_screen_fix =====
+      body: Obx(() {
+        if (controller.items.isEmpty) return _buildEmptyCart();
+
+        return Column(
+          children: [
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(20),
+                itemCount: controller.items.length,
+                itemBuilder: (context, index) => _buildCartItem(
+  // ...
+                          IconButton(
+                            // at quantity 1 this removes the item
+                            onPressed: () => controller.decrease(item.productId),
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 20,
+                            icon: const Icon(Icons.remove_circle_outlined),
+                          ),
+                          Text(
+                            '${item.quantity}',
+                            style: const TextStyle(
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          IconButton(
+                            onPressed: () => controller.increase(item.productId),
+                            visualDensity: VisualDensity.compact,
+                            iconSize: 20,
+                            icon: const Icon(Icons.add_circle_rounded),
+
+===== product_details_controller_fix =====
+// deleted when the user goes back, so every product starts at quantity 1.
+class ProductDetailsController extends GetxController {
+  ProductDetailsController(this._cart);
+  final CartController _cart;
+
+  // passed from the home screen: Get.toNamed(Routes.productDetails, arguments: product)
+  final Products? product = Get.arguments as Products?;
+
+  final quantity = 1.obs;
+
+  int get stock => (product?.stock ?? 0).toInt();
+  bool get canAddToCart => product != null && stock > 0;
+
+  void increment() {
+    if (quantity.value < stock) quantity.value++;
+  }
+
+  void decrement() {
+    if (quantity.value > 1) quantity.value--;
+  }
+
+  void addToCart() {
+    if (!canAddToCart) return;
+    _cart.add(product!, quantity: quantity.value);
+    showSnackBar(
+      title: 'Added to cart',
+      message: '${quantity.value} × ${product!.title}',
+      type: ToastificationType.success,
+    );
+    quantity.value = 1;
+  }
+}
+
+===== home_pill_fix =====
+          onTap: () {
+            _categoryController.selectedCategoryName(category.name);
+            // "All" is added by hand in CategoryController and has slug "all"
+            if (category.slug == null || category.slug == "all") {
+              _productListController.getAllProducts();
+            } else {
+              _productListController.getProductsByCategory(category.slug!);
+            }
+          },
+
+===== logout_cart_fix =====
+Future<void> logout() async {
+  LocalStorageHelper localStorageHelper = LocalStorageHelper();
+  await localStorageHelper.clearAll();
+  // the cart belongs to the user who is leaving
+  if (Get.isRegistered<CartController>()) {
+    Get.find<CartController>().clear();
+  }
+  // named route so SigninBinding runs and SigninController exists
+  Get.offAllNamed(Routes.signin);
+}
+
+===== cart_qty_model =====
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+
+class CartItem {
+  CartItem({
+    required this.title,
+    required this.price,
+    required this.color,
+    int quantity = 1,
+  }) : quantity = quantity.obs;
+
+  final String title;
+  final double price;
+  final Color color;
+
+  // each tile watches its own quantity, so only that tile rebuilds on a tap
+  final RxInt quantity;
+
+  double get total => price * quantity.value;
+}
+
+===== cart_qty_controller =====
+import 'package:get/get.dart';
+
+import 'package:e_commerce_2/modules/screens/models/cart_item.dart';
+import 'package:e_commerce_2/utils/colors.dart';
+
+class CartScreenController extends GetxController {
+  static const double discountRate = 0.10;
+  static const double shippingFee = 4.99;
+  static const double freeShippingFrom = 50;
+
+  // Example items until products can be added from the details screen.
+  final List<CartItem> items = [
+    CartItem(title: 'Essence Mascara Lash Princess', price: 8.94, quantity: 2, color: AppColors.thumbPink),
+    CartItem(title: 'Red Lipstick', price: 11.69, color: AppColors.thumbRose),
+    CartItem(title: 'Powder Canister', price: 13.49, color: AppColors.thumbSand),
+  ];
+
+  void increment(int index) => items[index].quantity.value++;
+
+  void decrement(int index) {
+    // the smallest quantity in the cart is 1
+    if (items[index].quantity.value > 1) items[index].quantity.value--;
+  }
+
+  // These read every item's quantity, so an Obx that uses them
+  // rebuilds whenever any tile changes.
+  int get count => items.fold(0, (sum, item) => sum + item.quantity.value);
+  double get subtotal => items.fold(0.0, (sum, item) => sum + item.total);
+  double get discount => subtotal * discountRate;
+  double get shipping => subtotal - discount >= freeShippingFrom ? 0 : shippingFee;
+  double get total => subtotal - discount + shipping;
+
+  double get amountToFreeShipping {
+    final left = freeShippingFrom - (subtotal - discount);
+    return left > 0 ? left : 0;
+  }
+}
+
+===== cart_qty_tile =====
+                // Obx here: a tap rebuilds only this row (quantity and line price)
+                Obx(
+                  () => Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.cardBorder),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            _buildQuantityButton(
+                              Icons.remove,
+                              // greyed out at 1, the lowest quantity
+                              enabled: item.quantity.value > 1,
+                              onTap: () => controller.decrement(index),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${item.quantity.value}',
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildQuantityButton(
+                              Icons.add,
+                              onTap: () => controller.increment(index),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        _money(item.total),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+===== cart_qty_binding =====
+  void dependencies() {
+    Get.lazyPut<HomeScreenController>(() => HomeScreenController());
+    // The cart is a tab inside HomeScreen, so it is registered here,
+    // not in a binding of its own (a tab is not opened through a route).
+    Get.lazyPut<CartScreenController>(() => CartScreenController(), fenix: true);
+    Get.lazyPut<ProductRepository>(
+          () => ProductRepository(
+        Get.find<ApiClient>(),
+        Get.find<PreferencesHelper>(),
+      ),
+      fenix: true,
+    );
+  }

@@ -24,7 +24,7 @@ class ProductListController extends GetxController {
       var response = await _productRepository.productList();
       isLoading(false);
 
-      products.value = ProductListResponse.fromJson(response.body).products!;
+      products.value = await _productRepository.productList();
 
     } catch (e) {
       logItem(e.toString(), title: "Loading error");
@@ -39,16 +39,15 @@ class ProductListController extends GetxController {
     isLoading(true);
     try {
       var response = await _productRepository.productsByCategory(category);
-      isLoading(false);
 
-      products.value = ProductListResponse.fromJson(response.body).products!;
+      products.value = await _productRepository.productList();
     } catch (e) {
       logItem(e.toString(), title: "Loading error");
       showSnackBar(title: "Error", message: e.toString());
+    } finally {
+      isLoading(false);
     }
   }
 }
 
-extension on List<Products> {
-   get body => null;
-}
+

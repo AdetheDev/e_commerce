@@ -4,52 +4,36 @@ import 'package:get/get.dart';
 import 'package:e_commerce_2/routes/app_routes.dart';
 import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/widgets/custom_button.dart';
+import 'package:e_commerce_2/modules/screens/cart_screen_controller.dart';
+import 'package:e_commerce_2/modules/screens/models/cart_item.dart';
 
-// Static for now - items will come from a CartController once the cart is wired up.
-class CartScreen extends StatelessWidget {
+class CartScreen extends GetView<CartScreenController> {
   const CartScreen({super.key});
+
+  String _money(double value) => '\$${value.toStringAsFixed(2)}';
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'My Cart (4)',
-          style: TextStyle(
-            color: AppColors.primary,
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
+        title: Obx(
+          () => Text(
+            'My Cart (${controller.count})',
+            style: const TextStyle(
+              color: AppColors.primary,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
           ),
         ),
       ),
       body: Column(
         children: [
           Expanded(
-            child: ListView(
+            child: ListView.builder(
               padding: const EdgeInsets.all(20),
-              children: [
-                _buildCartItem(
-                  title: 'Essence Mascara Lash Princess',
-                  price: 8.94,
-                  quantity: 2,
-                  total: 17.89,
-                  color: AppColors.thumbPink,
-                ),
-                _buildCartItem(
-                  title: 'Red Lipstick',
-                  price: 11.69,
-                  quantity: 1,
-                  total: 11.69,
-                  color: AppColors.thumbRose,
-                ),
-                _buildCartItem(
-                  title: 'Powder Canister',
-                  price: 13.49,
-                  quantity: 1,
-                  total: 13.49,
-                  color: AppColors.thumbSand,
-                ),
-              ],
+              itemCount: controller.items.length,
+              itemBuilder: (context, index) => _buildCartItem(controller.items[index], index),
             ),
           ),
           Container(
@@ -63,29 +47,39 @@ class CartScreen extends StatelessWidget {
             ),
             child: Column(
               children: [
-                _buildSummaryRow('Subtotal', '\$47.96'),
-                _buildSummaryRow('Discount', '-\$4.89', valueColor: AppColors.sale),
-                _buildSummaryRow('Shipping', '\$4.99'),
-                const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Add \$6.93 more for free shipping',
-                    style: TextStyle(fontSize: 12, color: AppColors.subtitle),
+                Obx(
+                  () => Column(
+                    children: [
+                      _buildSummaryRow('Subtotal', _money(controller.subtotal)),
+                      _buildSummaryRow('Discount', '-${_money(controller.discount)}', valueColor: AppColors.sale),
+                      _buildSummaryRow(
+                        'Shipping',
+                        controller.shipping == 0 ? 'Free' : _money(controller.shipping),
+                      ),
+                      if (controller.amountToFreeShipping > 0)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Add ${_money(controller.amountToFreeShipping)} more for free shipping',
+                            style: const TextStyle(fontSize: 12, color: AppColors.subtitle),
+                          ),
+                        ),
+                      const Divider(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Total',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                          ),
+                          Text(
+                            _money(controller.total),
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-                const Divider(height: 24),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Total',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
-                    ),
-                    Text(
-                      '\$48.06',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
-                    ),
-                  ],
                 ),
                 const SizedBox(height: 14),
                 CustomButton(
@@ -100,13 +94,7 @@ class CartScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildCartItem({
-    required String title,
-    required double price,
-    required int quantity,
-    required double total,
-    required Color color,
-  }) {
+  Widget _buildCartItem(CartItem item, int index) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(12),
@@ -122,7 +110,7 @@ class CartScreen extends StatelessWidget {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: color,
+              color: item.color,
               borderRadius: BorderRadius.circular(14),
             ),
             child: const Icon(Icons.image_outlined, color: AppColors.primary),
@@ -137,7 +125,7 @@ class CartScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        title,
+                        item.title,
                         style: const TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w600,
@@ -149,43 +137,72 @@ class CartScreen extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  '\$${price.toStringAsFixed(2)} each',
+                  '${_money(item.price)} each',
                   style: const TextStyle(fontSize: 13, color: AppColors.subtitle),
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.cardBorder),
-                        borderRadius: BorderRadius.circular(10),
+                // Obx here: a tap rebuilds only this row (quantity and line price)
+                Obx(
+                  () => Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: AppColors.cardBorder),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            _buildQuantityButton(
+                              Icons.remove,
+                              // greyed out at 1, the lowest quantity
+                              enabled: item.quantity.value > 1,
+                              onTap: () => controller.decrement(index),
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              '${item.quantity.value}',
+                              style: const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                            const SizedBox(width: 8),
+                            _buildQuantityButton(
+                              Icons.add,
+                              onTap: () => controller.increment(index),
+                            ),
+                          ],
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.remove, size: 16),
-                          const SizedBox(width: 14),
-                          Text('$quantity', style: const TextStyle(fontWeight: FontWeight.w600)),
-                          const SizedBox(width: 14),
-                          const Icon(Icons.add, size: 16),
-                        ],
+                      const Spacer(),
+                      Text(
+                        _money(item.total),
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: AppColors.primary,
+                        ),
                       ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '\$${total.toStringAsFixed(2)}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildQuantityButton(IconData icon, {required VoidCallback onTap, bool enabled = true}) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Icon(
+          icon,
+          size: 16,
+          color: enabled ? AppColors.primary : AppColors.cardBorder,
+        ),
       ),
     );
   }

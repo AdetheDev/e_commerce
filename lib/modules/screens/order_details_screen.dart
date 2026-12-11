@@ -3,7 +3,7 @@ import 'package:get/get.dart';
 
 import 'package:e_commerce_2/utils/colors.dart';
 
-// Static: always shows order SE-51-48213.
+
 class OrderDetailsScreen extends StatelessWidget {
   const OrderDetailsScreen({super.key});
 

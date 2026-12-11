@@ -83,7 +83,7 @@ class ProductDetailsScreen extends StatelessWidget {
                         rating: product?.rating?.toDouble() ?? 2.6,
                         itemBuilder: (context, index) =>
                             const Icon(Icons.star, color: AppColors.accent),
-                        itemCount: 5,
+                        itemCount: 1,
                         itemSize: 16,
                       ),
                       const SizedBox(width: 6),

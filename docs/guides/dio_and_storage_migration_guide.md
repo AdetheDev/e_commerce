@@ -11,6 +11,37 @@
 
 ---
 
+## Progress so far (updated 10 Dec 2026)
+
+Most of the migration went into commit `27991a8` (9 Dec 2026, 22:55). The project log entries CL-025 to CL-030 explain each change and why it was made. This table shows where each step of this guide stands.
+
+| Step | Status | Notes |
+|---|---|---|
+| 3.1 Packages | ✅ Done | dio, shared_preferences and flutter_secure_storage are in `pubspec.yaml`. `get_storage` is still listed and `GetStorage.init()` still runs, though nothing uses it. |
+| 3.2 AndroidManifest `allowBackup` | ❌ Not done | |
+| 4 Endpoint paths | ✅ Done | `productsByCategory` now starts with `/`; `refresh` added. |
+| 5.1 Secure storage helper | ✅ Done | It also has a `saveAccessToken()` that sign-in uses; it writes the same key as `setTokens()`. |
+| 5.2 Preferences helper | ✅ Done | The file is named `shared_preferences_helper.dart`, not `preferences_helper.dart`. |
+| 6.1 ApiException | ✅ Done | The file is named `api_exceptions.dart`. The server's own error message is still not used (`data` is read but ignored). |
+| 6.2 AuthInterceptor | ⚠️ Different | It was not written. `ApiClient` has an inline interceptor that reads a `token` field, but **nothing ever sets that field**, so no request carries the token (ISS-47). |
+| 6.3 ApiClient on Dio | ✅ Done | `appbaseurl`, `storageHelper` and `post(auth:)` are accepted but not used. |
+| 7 Repositories return models | ✅ Done | Product caching works as described. |
+| 8.1 `main.dart` | ✅ Done | A `SharedPreferences` instance is also registered but not used. |
+| 8.2 / 8.3 Bindings | ✅ Done | Sign-up relies on the `AuthRepository` that sign-in registered. |
+| 9.1 SigninController | ✅ Done | |
+| 9.2 SignupController | ❌ Not done | It passes the token string to `SigninResponse.fromJson`, which throws (ISS-48). |
+| 9.3 UserController | ❌ Not done | It still reads `response.body`, and `ProfileResponse` has a generated `get body => null`, so the profile never loads (ISS-46). |
+| 9.4 / 9.5 Product and category controllers | 🔧 In progress | Committed with generated `.body` getters, so Home showed no products (ISS-45). Being fixed in the working copy; see ISS-49 for what is still wrong there. |
+| 9.6 Pull-to-refresh | ❌ Not done | |
+| 10 `logout()` | ✅ Done (CL-023) | It does not clear a cart yet, because there is no cart controller. |
+| 11 Cart in shared_preferences | ❌ Not done | The cart screens are static (CL-021). |
+| 12 Stay signed in (splash) | ❌ Not done | |
+| 13 Clean-up | ❌ Not done | |
+
+**Lesson from steps 9.3 to 9.5:** when a repository's return type changed, Android Studio's quick fix "Create extension getter" was used to silence the `.body` errors. It compiled, but every `.body` returned `null` at run time. Update callers by hand instead (CL-029).
+
+---
+
 ## 0. Before you start
 
 1. **Commit what you have now.** You have uncommitted edits in 13 files under `lib/`. Commit them first so the migration can be reviewed (and undone) as one change:

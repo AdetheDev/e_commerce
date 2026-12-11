@@ -18,7 +18,7 @@ abstract final class AppColors {
   static const accent = Color(0xFFE79E08);
   static const textBackground = Color(0xffa0b4f3);
   static const cardBorder = Color(0xFFF1F5F9);
-  static const subtitle = Color(0xFF64748B);
+  static const subtitle = Color(0xE5919BAF);
   static const sale = Color(0xFFE11D48);
   static const success = Color(0xFF15803D);
   static const successBg = Color(0xFFDCFCE7);

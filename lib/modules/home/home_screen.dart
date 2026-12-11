@@ -36,10 +36,13 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final Products? product = Get.arguments;
+
   final UserController _userController = Get.put(UserController());
   final ProductListController _productListController = Get.put(ProductListController());
   final CategoryController _categoryController = Get.put(CategoryController());
   final HomeScreenController controller = Get.put(HomeScreenController());
+  late final double price = product?.price?.toDouble() ?? 9.99;
   var searchController = TextEditingController();
 
   @override
@@ -215,35 +218,74 @@ class _HomeScreenState extends State<HomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  product?.category ?? "ESSENCE",
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.productCategoryColor,
-                  ),
-                ),
-                Text(
                   product?.title ?? "Essence Mascara Lash Princess",
-                  style: TextStyle(fontSize: 14),
-                ),
-                Row(
-                  children: [
-                    RatingBarIndicator(
-                      rating: product?.rating?.toDouble() ?? 3.0,
-                      itemBuilder: (context, index) =>
-                          Icon(Icons.star, color: Colors.amber),
-                      itemCount: 5,
-                      itemSize: 12.0,
-                    ),
-                    Text("3.0"),
-                  ],
-                ),
-                Text(
-                  "\$${product?.price}",
-                  style: TextStyle(
-                    fontSize: 18,
+                  style: TextStyle(fontSize: 15,
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,
+                    fontFamily: 'Poppins-Regular'
                   ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      product?.category ?? "ESSENCE",
+                      style: TextStyle(
+                          fontSize: 13,
+                          fontFamily: 'Poppins-Regular',
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.subtitle,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        RatingBarIndicator(
+                          rating: product?.rating?.toDouble() ?? 3.0,
+                          itemBuilder: (context, index) =>
+                              Icon(Icons.star, color: Colors.amber),
+                          itemCount: 1,
+                          itemSize: 12.0,
+                        ),
+                        SizedBox(width:5),
+                        Text("3.0",
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.subtitle,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+                SizedBox(height:15),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          "\$${product?.price}",
+                          style: TextStyle(
+                            fontSize: 18,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),SizedBox(width:5),
+                        Text(
+                          '\$${price.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                            color: AppColors.subtitle,
+                            decoration: TextDecoration.lineThrough,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Icon(Icons.add_circle_rounded,
+                    color: AppColors.primary),
+                  ],
                 ),
               ],
             ),

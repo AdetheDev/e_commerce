@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import 'package:get/get.dart';
+
 import 'package:e_commerce_2/data/repository/product_repository.dart';
 import 'package:e_commerce_2/utils/helpers/helper_function.dart';
 import 'package:e_commerce_2/modules/home/models/product_category.dart';
@@ -27,7 +26,7 @@ class CategoryController extends GetxController {
       var response = await _productRepository.productCategories();
       isLoading(false);
 
-      productCategories.addAll(categoryFromJson(jsonEncode(response.body)));
+      productCategories.addAll(await _productRepository.productCategories());
     } catch (e) {
       logItem(e.toString(), title: "Loading error");
       showSnackBar(title: "Error", message: e.toString());
@@ -35,6 +34,3 @@ class CategoryController extends GetxController {
   }
 }
 
-extension on List<ProductCategory> {
-  Object? get body => null;
-}

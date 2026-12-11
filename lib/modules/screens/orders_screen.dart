@@ -54,13 +54,6 @@ class OrdersScreen extends StatelessWidget {
             items: 6,
             total: '\$389.20',
           ),
-          const SizedBox(height: 4),
-          const Center(
-            child: Text(
-              'Newest first',
-              style: TextStyle(fontSize: 12, color: AppColors.subtitle),
-            ),
-          ),
         ],
       ),
     );
