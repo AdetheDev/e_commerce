@@ -17,8 +17,8 @@ import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
 import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
 import 'package:e_commerce_2/modules/screens/profile_screen.dart';
-import 'package:e_commerce_2/modules/screens/cart_screen.dart';
-import 'package:e_commerce_2/modules/screens/orders_screen.dart';
+import 'package:e_commerce_2/modules/screens/cart/cart_screen.dart';
+import 'package:e_commerce_2/modules/screens/order/orders_screen.dart';
 import 'package:e_commerce_2/routes/app_routes.dart';
 
 const List<TabItem> _navItems = [

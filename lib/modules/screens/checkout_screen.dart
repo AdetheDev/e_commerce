@@ -4,13 +4,17 @@ import 'package:get/get.dart';
 import 'package:e_commerce_2/routes/app_routes.dart';
 import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/widgets/custom_button.dart';
+import 'package:e_commerce_2/modules/screens/cart/cart_screen_controller.dart';
 
 // Static screen: the address is pre-filled and "Card" is always selected.
 class CheckoutScreen extends StatelessWidget {
-  const CheckoutScreen({super.key});
+  const CheckoutScreen ({super.key});
+
+  String _money(double value) => '\$${value.toStringAsFixed(2)}';
 
   @override
   Widget build(BuildContext context) {
+    final CartScreenController controller = Get.find<CartScreenController>();
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -35,13 +39,32 @@ class CheckoutScreen extends StatelessWidget {
             decoration: _cardDecoration(),
             child: Column(
               children: [
-                _buildField('Full name', 'Emily Johnson'),
-                _buildField('Street address', '12 Admiralty Way, Lekki'),
+                _buildTextField(
+                  hintText: 'Full name',
+                  prefixIcon: Icons.person_outline,
+                ),
+                const SizedBox(height: 12),
+                _buildTextField(
+                  hintText: 'Street address',
+                  prefixIcon: Icons.location_on_outlined,
+                ),
+                const SizedBox(height: 12),
                 Row(
                   children: [
-                    Expanded(child: _buildField('City', 'Lagos')),
+                    Expanded(
+                      child: _buildTextField(
+                        hintText: 'City',
+                        prefixIcon: Icons.location_city_outlined,
+                      ),
+                    ),
                     const SizedBox(width: 12),
-                    Expanded(child: _buildField('Phone', '0803 000 0000')),
+                    Expanded(
+                      child: _buildTextField(
+                        hintText: 'Phone',
+                        prefixIcon: Icons.phone_outlined,
+                        keyboardType: TextInputType.phone,
+                      ),
+                    ),
                   ],
                 ),
               ],
@@ -49,9 +72,28 @@ class CheckoutScreen extends StatelessWidget {
           ),
           const SizedBox(height: 20),
           _buildStepTitle('2', 'Payment method'),
-          _buildPaymentOption('Card', selected: true),
-          _buildPaymentOption('Bank transfer'),
-          _buildPaymentOption('Pay on delivery'),
+          Obx(() {
+            final current = controller.selectedPaymentMethod.value;
+            return Column(
+              children: [
+                _buildPaymentOption(
+                  'Card',
+                  selected: current == 'Card',
+                  onTap: () => controller.selectPaymentMethod('Card'),
+                ),
+                _buildPaymentOption(
+                  'Bank transfer',
+                  selected: current == 'Bank transfer',
+                  onTap: () => controller.selectPaymentMethod('Bank transfer'),
+                ),
+                _buildPaymentOption(
+                  'Pay on delivery',
+                  selected: current == 'Pay on delivery',
+                  onTap: () => controller.selectPaymentMethod('Pay on delivery'),
+                ),
+              ],
+            );
+          }),
           const SizedBox(height: 20),
           _buildStepTitle('3', 'Order summary'),
           Container(
@@ -59,21 +101,62 @@ class CheckoutScreen extends StatelessWidget {
             decoration: _cardDecoration(),
             child: Column(
               children: [
-                _buildOrderLine('2×', 'Essence Mascara Lash Princess', '\$17.89'),
-                _buildOrderLine('1×', 'Red Lipstick', '\$11.69'),
-                _buildOrderLine('1×', 'Powder Canister', '\$13.49'),
+                Obx(() => Column(
+                  children: [
+                    for(final item in controller.items)
+                      _buildOrderLine(
+                        '${item.quantity.value}x',
+                        item.title,
+                        _money(item.total)
+                      )
+                  ]
+                )),
                 const Divider(height: 20),
-                _buildTotalRow('Subtotal', '\$47.96'),
-                _buildTotalRow('Discount', '-\$4.89', valueColor: AppColors.sale),
-                _buildTotalRow('Shipping', '\$4.99'),
-                const SizedBox(height: 4),
-                _buildTotalRow('Total', '\$48.06', bold: true),
+                Obx(
+                      () => Column(
+                    children: [
+                      _buildSummaryRow('Subtotal', _money(controller.subtotal)),
+                      _buildSummaryRow('Discount', '-${_money(controller.discount)}', valueColor: AppColors.sale),
+                      _buildSummaryRow(
+                        'Shipping',
+                        controller.shipping == 0 ? 'Free' : _money(controller.shipping),
+                      ),
+                      if (controller.amountToFreeShipping > 0)
+                        Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            'Add ${_money(controller.amountToFreeShipping)} more for free shipping',
+                            style: const TextStyle(fontSize: 12, color: AppColors.subtitle),
+                          ),
+                        ),
+                      const Divider(height: 24),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Total',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                          ),
+                          Text(
+                            _money(controller.total),
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      CustomButton(
+                        buttonText: 'Place order · ${_money(controller.total)}',
+                        onTap: () => Get.offNamed(Routes.orderSuccess),
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
         ],
       ),
-      bottomNavigationBar: SafeArea(
+      /*bottomNavigationBar: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
           child: CustomButton(
@@ -81,7 +164,7 @@ class CheckoutScreen extends StatelessWidget {
             onTap: () => Get.offNamed(Routes.orderSuccess),
           ),
         ),
-      ),
+      ),*/
     );
   }
 
@@ -120,72 +203,76 @@ class CheckoutScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildField(String label, String value) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: AppColors.primary,
-            ),
-          ),
-          const SizedBox(height: 6),
-          TextFormField(
-            initialValue: value,
-            decoration: InputDecoration(
-              filled: true,
-              fillColor: const Color(0xFFF8FAFC),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: const BorderSide(color: Color(0xFF94A3B8), width: 1.5),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildPaymentOption(String title, {bool selected = false}) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: selected ? AppColors.primary : AppColors.cardBorder,
-          width: selected ? 1.5 : 1,
+  Widget _buildTextField({
+    required String hintText,
+    required IconData prefixIcon,
+    TextInputType keyboardType = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.none,
+    bool obscureText = false,
+    Widget? suffixIcon,
+    String? Function(String?)? validator,
+  }) {
+    return TextFormField(
+      keyboardType: keyboardType,
+      textCapitalization: textCapitalization,
+      obscureText: obscureText,
+      validator: validator,
+      decoration: InputDecoration(
+        hintText: hintText,
+        prefixIcon: Icon(prefixIcon,
+            size: 17),
+        suffixIcon: suffixIcon,
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.cardBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
         ),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              title,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                color: AppColors.primary,
+    );
+
+  }
+
+  Widget _buildPaymentOption(String title, {bool selected = false, VoidCallback? onTap,}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: selected ? AppColors.primary : AppColors.cardBorder,
+                width: selected ? 1.5 : 1,
               ),
             ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
+                Icon(
+                  selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  color: selected ? AppColors.primary : AppColors.lightCard,
+                ),
+              ],
+            ),
           ),
-          Icon(
-            selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-            color: selected ? AppColors.primary : AppColors.lightCard,
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -206,30 +293,21 @@ class CheckoutScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTotalRow(String label, String value, {Color valueColor = AppColors.primary, bool bold = false}) {
+  Widget _buildSummaryRow(String label, String value, {Color valueColor = AppColors.primary}) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: bold ? AppColors.primary : AppColors.subtitle,
-              fontSize: bold ? 17 : 14,
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-            ),
-          ),
+          Text(label, style: const TextStyle(color: AppColors.subtitle, fontSize: 14)),
           Text(
             value,
-            style: TextStyle(
-              color: valueColor,
-              fontSize: bold ? 17 : 14,
-              fontWeight: bold ? FontWeight.bold : FontWeight.normal,
-            ),
+            style: TextStyle(color: valueColor, fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ],
       ),
     );
   }
 }
+
+

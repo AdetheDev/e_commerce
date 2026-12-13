@@ -4,6 +4,8 @@ import 'package:get/get.dart';
 
 import 'package:e_commerce_2/modules/home/models/product_list_response.dart';
 import 'package:e_commerce_2/utils/colors.dart';
+import 'package:e_commerce_2/modules/screens/cart/cart_screen_controller.dart';
+import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
 
 class ProductDetailsScreen extends StatelessWidget {
   const ProductDetailsScreen({super.key});
@@ -12,6 +14,7 @@ class ProductDetailsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     // product is passed from the home screen: Get.toNamed(Routes.productDetails, arguments: product)
     final Products? product = Get.arguments;
+    final RxInt quantity = 1.obs;
 
     final double price = product?.price?.toDouble() ?? 9.99;
     final double discount = product?.discountPercentage?.toDouble() ?? 10;
@@ -83,7 +86,7 @@ class ProductDetailsScreen extends StatelessWidget {
                         rating: product?.rating?.toDouble() ?? 2.6,
                         itemBuilder: (context, index) =>
                             const Icon(Icons.star, color: AppColors.accent),
-                        itemCount: 1,
+                        itemCount: 5,
                         itemSize: 16,
                       ),
                       const SizedBox(width: 6),
@@ -211,15 +214,26 @@ class ProductDetailsScreen extends StatelessWidget {
                   border: Border.all(color: AppColors.cardBorder),
                   borderRadius: BorderRadius.circular(14),
                 ),
-                child: const Row(
+                child: Obx(() => Row(
                   children: [
-                    Icon(Icons.remove, size: 18),
-                    SizedBox(width: 16),
-                    Text('1', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
-                    SizedBox(width: 16),
-                    Icon(Icons.add, size: 18),
+                    _buildQuantityButton(
+                      Icons.remove,
+                      // greyed out at 1, the lowest quantity
+                      enabled: quantity.value > 1,
+                      onTap: () => quantity.value--,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '${quantity.value}',
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(width: 8),
+                    _buildQuantityButton(
+                      Icons.add,
+                      onTap: () => quantity.value++,
+                    ),
                   ],
-                ),
+                )),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -230,7 +244,12 @@ class ProductDetailsScreen extends StatelessWidget {
                       backgroundColor: AppColors.primary,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                     ),
-                    onPressed: () {},
+                    onPressed: () {
+                      if (product == null) return;
+                      Get.find<CartScreenController>().addToCart(product, quantity: quantity.value);
+                      Get.back();                                   // close the details page
+                      Get.find<HomeScreenController>().changeTab(1); // 1 = Cart tab
+                    },
                     icon: const Icon(Icons.shopping_cart_outlined, size: 20),
                     label: const Text(
                       'Add to cart',
@@ -241,6 +260,21 @@ class ProductDetailsScreen extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuantityButton(IconData icon, {required VoidCallback onTap, bool enabled = true}) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: Icon(
+          icon,
+          size: 16,
+          color: enabled ? AppColors.primary : AppColors.cardBorder,
         ),
       ),
     );

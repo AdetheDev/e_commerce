@@ -5,13 +5,15 @@ class CartItem {
   CartItem({
     required this.title,
     required this.price,
-    required this.color,
+    this.color,
+    this.thumbnail,
     int quantity = 1,
   }) : quantity = quantity.obs;
 
   final String title;
   final double price;
-  final Color color;
+  final Color? color;
+  final String? thumbnail;
 
   // each tile watches its own quantity, so only that tile rebuilds on a tap
   final RxInt quantity;

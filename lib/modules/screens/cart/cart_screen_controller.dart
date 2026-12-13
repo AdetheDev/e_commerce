@@ -1,19 +1,22 @@
 import 'package:get/get.dart';
 
-import 'package:e_commerce_2/modules/screens/models/cart_item.dart';
-import 'package:e_commerce_2/utils/colors.dart';
+import 'package:e_commerce_2/modules/screens/cart/models/cart_item.dart';
+import 'package:e_commerce_2/modules/home/models/product_list_response.dart';
 
 class CartScreenController extends GetxController {
   static const double discountRate = 0.10;
   static const double shippingFee = 4.99;
   static const double freeShippingFrom = 50;
 
-  // Example items until products can be added from the details screen.
-  final List<CartItem> items = [
-    CartItem(title: 'Essence Mascara Lash Princess', price: 8.94, quantity: 2, color: AppColors.thumbPink),
-    CartItem(title: 'Red Lipstick', price: 11.69, color: AppColors.thumbRose),
-    CartItem(title: 'Powder Canister', price: 13.49, color: AppColors.thumbSand),
-  ];
+  // Renders thumbnail images on cart screen
+
+  final RxList<CartItem> items = <CartItem>[].obs;
+
+  final selectedPaymentMethod = 'Card'.obs;
+
+  void selectPaymentMethod(String method) {
+    selectedPaymentMethod.value = method;
+  }
 
   void increment(int index) => items[index].quantity.value++;
 
@@ -34,4 +37,19 @@ class CartScreenController extends GetxController {
     final left = freeShippingFrom - (subtotal - discount);
     return left > 0 ? left : 0;
   }
+
+  void addToCart(Products product, {required int quantity}) {
+    final existing = items.firstWhereOrNull((item) => item.title == product.title);
+    if (existing != null) {
+      existing.quantity.value += quantity;
+      return;
+    }
+    items.add(CartItem(
+      title: product.title ?? 'Product',
+      price: product.price?.toDouble() ?? 0,
+      thumbnail: product.thumbnail,
+      quantity: quantity,
+    ));
+  }
+  void removeAt(int index) => items.removeAt(index);
 }

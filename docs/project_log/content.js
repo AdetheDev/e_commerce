@@ -608,6 +608,7 @@ const sections = [
     ['ISS-52', 'Low', 'home_screen.dart (product card)', 'Every home card shows the fixed brand “Essence” instead of `product.brand`.', 'Withdrawn — the code it describes was reverted (CL-036)'],
     ['ISS-53', 'High', 'cart_screen_controller.dart:15-16', 'IDE-generated `VoidCallback? get increment => null` / `decrement => null`: the cart’s + / − buttons get `onPressed: null`, so they are greyed out and do nothing.', 'Withdrawn — the code it describes was reverted (CL-036)'],
     ['ISS-54', 'Med', 'cart_screen.dart, product_details_screen.dart', 'Cart screen still shows the fixed rows and totals instead of `controller.items`; each row shows the whole-cart count; nothing calls `CartController.add()`, so the cart is always empty.', 'Withdrawn — the code it describes was reverted (CL-036)'],
+    ['ISS-55', 'Med', 'cart_screen.dart:40, 101-126; models/cart_item.dart', 'Cart tile images never show: the call passes `null` for `product`, and `CartItem` has no thumbnail URL to pass. Typed as `dynamic`, so the compiler cannot help; the icon fallback was removed.', 'Fixed — CL-039'],
   ], [9, 7, 22, 48, 14]],
 
   // =========================================================================
@@ -676,6 +677,8 @@ const changeLogIntro = [
     ['CL-035', '10 Dec 2026', 'Edit + Addition + Move (uncommitted)', 'Claude Code: Home, cart, product details, profile, sign-up, error messages, logout, tests fixed', 'Fixes 14 issues; see entry'],
     ['CL-036', '10 Dec 2026', 'Revert (uncommitted)', 'Code reverted to just before the cart folder was created (commit `27991a8` + CL-030); CL-031 to CL-035 code saved in a git stash', 'Issue statuses back to their CL-030 state'],
     ['CL-037', '10 Dec 2026', 'Addition + Edit', 'Cart: + / − on every tile change its quantity and price; title and summary follow', 'Updates ISS-44'],
+    ['CL-038', '11 Dec 2026', 'Edit (uncommitted)', 'Developer adds product images to cart tiles; not rendering yet (diagnosed)', 'Raises ISS-55'],
+    ['CL-039', '11 Dec 2026', 'Edit (uncommitted)', 'Developer: CartItem carries the image URL; cart tiles show product images', 'Fixes ISS-55'],
   ], [10, 13, 15, 45, 17]],
 ];
 
@@ -1767,6 +1770,58 @@ const changeLog = [
         '- No overflow or exception at either size.',
       ]],
       ['note', 'The quantities are kept in memory only: they reset when the app restarts, and the items are still the three examples. Adding real products and saving the cart is described in the guide (CL-032, steps 1–3).'],
+    ],
+  },
+
+  {
+    id: 'CL-038',
+    title: 'Developer tries to show product images in the cart (not rendering yet)',
+    date: '11 Dec 2026',
+    author: 'Developer (AdetheDev); diagnosed by Claude Code',
+    commit: 'not committed',
+    type: 'Edit (cart_screen.dart, in progress)',
+    files: ['lib/modules/screens/cart_screen.dart'],
+    status: 'In progress. Raises ISS-55.',
+    sections: [
+      code('cart_image_wip_diff', 'cart_screen.dart (working copy vs CL-037)'),
+      ['h3', 'What was changed'],
+      ['p', 'The tile’s coloured box got the same `DecorationImage(NetworkImage(product!.thumbnail!))` the home product card uses. `_buildCartItem` got a third parameter, `dynamic product`. Four imports from the home module were added.'],
+      ['h3', 'Why no image appears (ISS-55)'],
+      ['numbered', [
+        'The call site passes `null`: `_buildCartItem(controller.items[index], index, null)`. So `product?.thumbnail == null` is always true, and `image:` is always `null`.',
+        'There is nothing to pass instead. A cart tile is built from a `CartItem` (title, price, colour, quantity), and `CartItem` has **no image address**. The home card shows images because each `Products` from the API carries a `thumbnail` URL. The cart items are typed-in examples, not products from the API, so that URL never reached the cart.',
+        'With `dynamic`, the compiler cannot check that `product` really has a `thumbnail`. A typo would compile and fail only at run time.',
+        'The old icon and `item.color` were removed, so a tile with no image is now an empty grey box.',
+      ]],
+      ['h3', 'Suggested fix (explained to the developer)'],
+      ['bullets', [
+        'Carry the image with the cart line: add `final String? thumbnail;` to `CartItem`, and use `item.thumbnail` in the tile. Remove the `product` parameter and the four unused home imports.',
+        'For the three example items, use their real DummyJSON thumbnails (products 1, 4 and 3): `https://cdn.dummyjson.com/product-images/beauty/essence-mascara-lash-princess/thumbnail.webp`, `…/red-lipstick/thumbnail.webp`, `…/powder-canister/thumbnail.webp`.',
+        'For real cart items, add a `CartItem.fromProduct(Products p)` constructor that copies `p.thumbnail`, used by “Add to cart” on product details.',
+        'General rule for any page: an image is just a URL string inside the data. A page can show it only if the data it receives contains that URL, either passed with `Get.toNamed(..., arguments: product)` (as product details already does) or stored in the page’s own model.',
+        'Keep a fallback (the colour or the icon) for when there is no URL or the download fails (`errorBuilder` with `Image.network`).',
+      ]],
+    ],
+  },
+
+  {
+    id: 'CL-039',
+    title: 'Developer: cart tiles show product images (ISS-55 fixed)',
+    date: '11 Dec 2026',
+    author: 'Developer (AdetheDev)',
+    commit: 'not committed',
+    type: 'Edit (cart_item.dart, cart_screen_controller.dart, cart_screen.dart) + Link (import in orders_screen.dart)',
+    files: ['lib/modules/screens/models/cart_item.dart', 'lib/modules/screens/cart_screen_controller.dart', 'lib/modules/screens/cart_screen.dart', 'lib/modules/screens/orders_screen.dart'],
+    status: 'Done. Fixes ISS-55. Five unused-import warnings left.',
+    sections: [
+      code('cart_image_fix_diff', 'cart_item.dart, cart_screen_controller.dart and orders_screen.dart (diff vs CL-037)'),
+      ['bullets', [
+        '`CartItem` now carries `thumbnail`, the image URL. The three example items use their real DummyJSON thumbnails, and each tile draws `item.thumbnail` with `DecorationImage(NetworkImage(...))`. This is the fix suggested in CL-038: the image address now travels with the cart data, so the tile has something to show.',
+        'The tile background is `AppColors.productBg` (the colour home cards use) instead of the item’s own colour, and the corners are 20 instead of 14.',
+        '`thumbnail` is `required` but nullable (`String?`). Every item must state it, even when it is `null`. That is allowed; making it optional (`this.thumbnail`) would also work.',
+        '`orders_screen.dart` now imports `cart_item.dart`, in preparation for showing images on orders. It is not used yet.',
+      ]],
+      ['warn', 'Leftovers: the four `modules/home/...` imports added to `cart_screen.dart` in CL-038, and the new import in `orders_screen.dart`, are unused (5 analyzer warnings). If an image fails to load, the tile is now an empty box, because the icon fallback was removed.'],
     ],
   },
 

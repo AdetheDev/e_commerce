@@ -4,8 +4,9 @@ import 'package:get/get.dart';
 import 'package:e_commerce_2/routes/app_routes.dart';
 import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/widgets/custom_button.dart';
-import 'package:e_commerce_2/modules/screens/cart_screen_controller.dart';
-import 'package:e_commerce_2/modules/screens/models/cart_item.dart';
+import 'package:e_commerce_2/modules/screens/cart/cart_screen_controller.dart';
+import 'package:e_commerce_2/modules/screens/cart/models/cart_item.dart';
+
 
 class CartScreen extends GetView<CartScreenController> {
   const CartScreen({super.key});
@@ -27,72 +28,88 @@ class CartScreen extends GetView<CartScreenController> {
           ),
         ),
       ),
-      body: Column(
-        children: [
-          Expanded(
-            child: ListView.builder(
-              padding: const EdgeInsets.all(20),
-              itemCount: controller.items.length,
-              itemBuilder: (context, index) => _buildCartItem(controller.items[index], index),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(24),
-                topRight: Radius.circular(24),
+      body: Obx(() {
+        if (controller.items.isEmpty) return _EmptyState();
+        return Column(
+          children: [
+            Expanded(
+              child: ListView.builder(
+                padding: const EdgeInsets.all(20),
+                itemCount: controller.items.length,
+                itemBuilder: (context, index) =>
+                    _buildCartItem(controller.items[index], index),
               ),
             ),
-            child: Column(
-              children: [
-                Obx(
-                  () => Column(
-                    children: [
-                      _buildSummaryRow('Subtotal', _money(controller.subtotal)),
-                      _buildSummaryRow('Discount', '-${_money(controller.discount)}', valueColor: AppColors.sale),
-                      _buildSummaryRow(
-                        'Shipping',
-                        controller.shipping == 0 ? 'Free' : _money(controller.shipping),
-                      ),
-                      if (controller.amountToFreeShipping > 0)
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Text(
-                            'Add ${_money(controller.amountToFreeShipping)} more for free shipping',
-                            style: const TextStyle(fontSize: 12, color: AppColors.subtitle),
-                          ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+              ),
+              child: Column(
+                children: [
+                  Obx(
+                        () =>
+                        Column(
+                          children: [
+                            _buildSummaryRow('Subtotal', _money(
+                                controller.subtotal)),
+                            _buildSummaryRow('Discount', '-${_money(
+                                controller.discount)}', valueColor: AppColors
+                                .sale),
+                            _buildSummaryRow(
+                              'Shipping',
+                              controller.shipping == 0 ? 'Free' : _money(
+                                  controller.shipping),
+                            ),
+                            if (controller.amountToFreeShipping > 0)
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Add ${_money(controller
+                                      .amountToFreeShipping)} more for free shipping',
+                                  style: const TextStyle(
+                                      fontSize: 12, color: AppColors.subtitle),
+                                ),
+                              ),
+                            const Divider(height: 24),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  'Total',
+                                  style: TextStyle(fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary),
+                                ),
+                                Text(
+                                  _money(controller.total),
+                                  style: const TextStyle(fontSize: 18,
+                                      fontWeight: FontWeight.bold,
+                                      color: AppColors.primary),
+                                ),
+                              ],
+                            ),
+                          ],
                         ),
-                      const Divider(height: 24),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            'Total',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
-                          ),
-                          Text(
-                            _money(controller.total),
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
-                          ),
-                        ],
-                      ),
-                    ],
                   ),
-                ),
-                const SizedBox(height: 14),
-                CustomButton(
-                  buttonText: 'Proceed to checkout',
-                  onTap: () => Get.toNamed(Routes.checkout),
-                ),
-              ],
+                  const SizedBox(height: 14),
+                  CustomButton(
+                    buttonText: 'Proceed to checkout',
+                    onTap: () => Get.toNamed(Routes.checkout),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      }),
     );
   }
+
 
   Widget _buildCartItem(CartItem item, int index) {
     return Container(
@@ -110,10 +127,16 @@ class CartScreen extends GetView<CartScreenController> {
             width: 72,
             height: 72,
             decoration: BoxDecoration(
-              color: item.color,
-              borderRadius: BorderRadius.circular(14),
+              color: AppColors.productBg,
+              borderRadius: BorderRadius.circular(20),
+              // calling thumbnail images defined in cart controller to render the images in cart screen
+                image: item.thumbnail == null
+                  ? null
+                  : DecorationImage(
+                image: NetworkImage(item.thumbnail!),
+                fit: BoxFit.cover,
+              ),
             ),
-            child: const Icon(Icons.image_outlined, color: AppColors.primary),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -133,7 +156,11 @@ class CartScreen extends GetView<CartScreenController> {
                         ),
                       ),
                     ),
-                    const Icon(Icons.delete_outline, size: 20, color: AppColors.subtitle),
+                    GestureDetector(
+                      onTap: () => controller.removeAt(index),
+                      child: const Icon(Icons.delete_outline,
+                          size: 20, color: AppColors.subtitle),
+                    ),
                   ],
                 ),
                 Text(
@@ -222,4 +249,36 @@ class CartScreen extends GetView<CartScreenController> {
       ),
     );
   }
+}
+
+class _EmptyState extends StatelessWidget {
+  const _EmptyState();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+        const SizedBox(height: 16),
+        Expanded(
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.shopping_cart, size: 72, color: AppColors.primary),
+                const SizedBox(height: 16),
+                Text('No items yet', style: theme.textTheme.titleLarge),
+                const SizedBox(height: 8),
+                const Text('When you add items to your cart, they will appear here.',
+                    style: TextStyle(color: AppColors.subtitle)),
+              ],
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
 }

@@ -44,6 +44,11 @@ dependencies:
   flutter_rating_bar: ^4.0.1
   skeletonizer: ^3.0.0
   dio: ^5.11.1
+  # Local notifications: shown by the app itself, no internet needed.
+  flutter_local_notifications: ^19.2.0
+  # Time zone support, needed to schedule notifications for a future time.
+  timezone: ^0.10.0
+  firebase_messaging: ^17.1.0
 
 
 dev_dependencies:

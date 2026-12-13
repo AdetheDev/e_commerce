@@ -3635,3 +3635,102 @@ class CartScreenController extends GetxController {
       fenix: true,
     );
   }
+
+===== cart_image_wip_diff =====
+--- a/lib/modules/screens/cart_screen.dart
++++ b/lib/modules/screens/cart_screen.dart
+@@ -6,6 +6,10 @@ import 'package:e_commerce_2/utils/colors.dart';
+ import 'package:e_commerce_2/widgets/custom_button.dart';
+ import 'package:e_commerce_2/modules/screens/cart_screen_controller.dart';
+ import 'package:e_commerce_2/modules/screens/models/cart_item.dart';
++import 'package:e_commerce_2/modules/home/controllers/product_category_controllers.dart';
++import 'package:e_commerce_2/modules/home/controllers/product_list_controller.dart';
++import 'package:e_commerce_2/modules/home/models/product_category.dart';
++import 'package:e_commerce_2/modules/home/models/product_list_response.dart';
+ 
+ class CartScreen extends GetView<CartScreenController> {
+   const CartScreen({super.key});
+@@ -33,7 +37,7 @@ class CartScreen extends GetView<CartScreenController> {
+             child: ListView.builder(
+               padding: const EdgeInsets.all(20),
+               itemCount: controller.items.length,
+-              itemBuilder: (context, index) => _buildCartItem(controller.items[index], index),
++              itemBuilder: (context, index) => _buildCartItem(controller.items[index], index, null),
+             ),
+           ),
+           Container(
+@@ -94,7 +98,7 @@ class CartScreen extends GetView<CartScreenController> {
+     );
+   }
+ 
+-  Widget _buildCartItem(CartItem item, int index) {
++  Widget _buildCartItem(CartItem item, int index, dynamic product) {
+     return Container(
+       margin: const EdgeInsets.only(bottom: 12),
+       padding: const EdgeInsets.all(12),
+@@ -110,10 +114,15 @@ class CartScreen extends GetView<CartScreenController> {
+             width: 72,
+             height: 72,
+             decoration: BoxDecoration(
+-              color: item.color,
+-              borderRadius: BorderRadius.circular(14),
++              color: AppColors.productBg,
++              borderRadius: BorderRadius.circular(20),
++              image:product?.thumbnail == null
++                  ? null
++                  : DecorationImage(
++                image: NetworkImage(product!.thumbnail!),
++                fit: BoxFit.cover,
++              ),
+             ),
+-            child: const Icon(Icons.image_outlined, color: AppColors.primary),
+           ),
+           const SizedBox(width: 12),
+           Expanded(
+
+===== cart_image_fix_diff =====
+--- a/lib/modules/screens/cart_screen_controller.dart
++++ b/lib/modules/screens/cart_screen_controller.dart
+@@ -10,9 +10,12 @@ class CartScreenController extends GetxController {
+ 
+   // Example items until products can be added from the details screen.
+   final List<CartItem> items = [
+-    CartItem(title: 'Essence Mascara Lash Princess', price: 8.94, quantity: 2, color: AppColors.thumbPink),
+-    CartItem(title: 'Red Lipstick', price: 11.69, color: AppColors.thumbRose),
+-    CartItem(title: 'Powder Canister', price: 13.49, color: AppColors.thumbSand),
++    CartItem(title: 'Essence Mascara Lash Princess', price: 8.94, quantity: 2, color: AppColors.thumbPink,
++        thumbnail: 'https://cdn.dummyjson.com/product-images/beauty/essence-mascara-lash-princess/thumbnail.webp'),
++    CartItem(title: 'Red Lipstick', price: 11.69, color: AppColors.thumbRose,
++        thumbnail: 'https://cdn.dummyjson.com/product-images/beauty/red-lipstick/thumbnail.webp'),
++    CartItem(title: 'Powder Canister', price: 13.49, color: AppColors.thumbSand,
++        thumbnail: 'https://cdn.dummyjson.com/product-images/beauty/powder-canister/thumbnail.webp'),
+   ];
+ 
+   void increment(int index) => items[index].quantity.value++;
+--- a/lib/modules/screens/models/cart_item.dart
++++ b/lib/modules/screens/models/cart_item.dart
+@@ -6,12 +6,14 @@ class CartItem {
+     required this.title,
+     required this.price,
+     required this.color,
++    required this.thumbnail,
+     int quantity = 1,
+   }) : quantity = quantity.obs;
+ 
+   final String title;
+   final double price;
+   final Color color;
++  final String? thumbnail;
+ 
+   // each tile watches its own quantity, so only that tile rebuilds on a tap
+   final RxInt quantity;
+--- a/lib/modules/screens/orders_screen.dart
++++ b/lib/modules/screens/orders_screen.dart
+@@ -3,6 +3,7 @@ import 'package:get/get.dart';
+ 
+ import 'package:e_commerce_2/routes/app_routes.dart';
+ import 'package:e_commerce_2/utils/colors.dart';
++import 'package:e_commerce_2/modules/screens/models/cart_item.dart';
+ 
+ // Static list of orders until orders are saved after checkout.
+ class OrdersScreen extends StatelessWidget {
