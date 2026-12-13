@@ -49,3 +49,8 @@ app.*.map.json
 linux/
 macos/
 windows/
+
+# Firebase config (contains API keys) - each developer generates their own with `flutterfire configure`
+android/app/google-services.json
+lib/firebase_options.dart
+firebase.json
