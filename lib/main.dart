@@ -16,9 +16,6 @@ import 'package:e_commerce_2/data/services/local_notification_service.dart';
 import 'modules/screens/order/order_controller.dart';
 import 'modules/splash/splash_screen_controller.dart';
 
-
-
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 

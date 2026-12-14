@@ -250,7 +250,7 @@ class _HomeScreenState extends State<HomeScreen> {
               children: [
                 Text(
                   product?.title ?? "Essence Mascara Lash Princess",
-                  style: TextStyle(fontSize: 15,
+                  style: TextStyle(fontSize: 11,
                     color: AppColors.primary,
                     fontWeight: FontWeight.bold,
                     fontFamily: 'Poppins-Regular'
@@ -262,7 +262,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     Text(
                       product?.category ?? "ESSENCE",
                       style: TextStyle(
-                          fontSize: 13,
+                          fontSize: 12,
                           fontFamily: 'Poppins-Regular',
                           fontWeight: FontWeight.w500,
                           color: AppColors.subtitle,
@@ -298,7 +298,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text(
                           "\$${product?.price}",
                           style: TextStyle(
-                            fontSize: 18,
+                            fontSize: 15,
                             color: AppColors.primary,
                             fontWeight: FontWeight.bold,
                           ),
@@ -306,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text(
                           '\$${price.toStringAsFixed(2)}',
                           style: const TextStyle(
-                            fontSize: 15,
+                            fontSize: 13,
                             fontWeight: FontWeight.bold,
                             color: AppColors.subtitle,
                             decoration: TextDecoration.lineThrough,

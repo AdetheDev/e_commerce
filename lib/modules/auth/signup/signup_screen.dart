@@ -53,7 +53,7 @@ class SignupScreen extends GetView<SignupController>{
                     Expanded(
                       child: buildLabeledField(
                         label: 'First Name',
-                          hintText: 'First Name',
+                          hintText: 'first name',
                         controller: controller.firstNameController
                       )
                     ),
@@ -61,7 +61,7 @@ class SignupScreen extends GetView<SignupController>{
                     Expanded(
                       child: buildLabeledField(
                         label: 'Last name',
-                        hintText: 'Last Name',
+                        hintText: 'last name',
                         controller: controller.lastNameController,
                       ),
                     ),
@@ -70,23 +70,27 @@ class SignupScreen extends GetView<SignupController>{
                 const SizedBox(height: 12),
                 buildLabeledField(
                   label: 'Username',
+                  hintText: 'username',
                   controller: controller.userNameController,
                 ),
                 const SizedBox(height: 12),
                 buildLabeledField(
                   label: 'Email',
+                  hintText: 'email',
                   controller: controller.emailController,
                   keyboardType: TextInputType.emailAddress,
                 ),
                 const SizedBox(height: 12),
                 buildLabeledField(
                   label: 'Password',
+                  hintText: 'password',
                   controller: controller.passwordController,
                   keyboardType: TextInputType.emailAddress,
                 ),
                 const SizedBox(height: 12),
                 buildLabeledField(
                   label: 'Confirm Password',
+                  hintText: 're-type password',
                   controller: controller.confirmPasswordController,
                   keyboardType: TextInputType.emailAddress,
                 ),

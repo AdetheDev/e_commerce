@@ -4029,3 +4029,45 @@ onPressed: () {
   // ...then close every screen above Home (success, details).
   Get.until((route) => route.settings.name == Routes.home);
 },
+
+===== token_profile_fix =====
+// api_client.dart — BEFORE
+ApiClient({required String appbaseurl, required LocalStorageHelper storageHelper})
+    : _dio = Dio(...) {                     // storageHelper received but never kept
+  InterceptorsWrapper(
+    onRequest: (options, handler) {
+      if (token != null) {                  // never set anywhere -> always null
+        options.headers['Authorization'] = 'Bearer $token';
+      }
+      handler.next(options);
+    },
+  ),
+}
+String? token;
+
+// api_client.dart — AFTER
+ApiClient({required String appbaseurl, required LocalStorageHelper storageHelper})
+    : _storageHelper = storageHelper,
+      _dio = Dio(...) {
+  InterceptorsWrapper(
+    onRequest: (options, handler) async {
+      final token = await _storageHelper.getAccessToken();   // saved by login
+      if (token != null && token.isNotEmpty) {
+        options.headers['Authorization'] = 'Bearer $token';
+      }
+      handler.next(options);
+    },
+  ),
+}
+final LocalStorageHelper _storageHelper;
+
+// user_controller.dart — BEFORE
+Rx<ProfileResponse?> currentUser = ProfileResponse().obs;   // really Rx<ProfileResponse>: null not allowed
+
+// user_controller.dart — AFTER
+final currentUser = Rxn<ProfileResponse>();                 // may hold null
+
+// getUserProfile (developer had already applied this part)
+final profile = await _userRepo.userProfile();   // was ProfileResponse.fromJson(response.body)
+currentUser.value = profile;                     // so the "Hi, name" header updates
+await _storageHelper.setUser(profile);

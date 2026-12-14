@@ -29,14 +29,14 @@ Widget buildLabeledField({
         obscureText: obscureText,
         style: const TextStyle(
           fontSize: 12,
-          fontFamily: 'Poppins-Regular',
-          fontWeight: FontWeight.bold,
-          color: AppColors.text,
+          fontFamily: 'Poppins-Bold',
+          fontWeight: FontWeight.w500,
+          color: AppColors.lightCard,
         ),
         decoration: InputDecoration(
           hintText: hintText,
           filled: true,
-          fillColor: const Color(0xFFF8FAFC),
+          fillColor:  Colors.white,
           contentPadding: const EdgeInsets.symmetric(
             horizontal: 20,
             vertical: 18,

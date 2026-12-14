@@ -16,26 +16,21 @@ class UserController extends GetxController {
   final LocalStorageHelper _storageHelper;
   var isLoading = false.obs;
 
-  Rx<ProfileResponse?> currentUser = ProfileResponse().obs;
+  final currentUser = Rxn<ProfileResponse>();
 
-  Future<ProfileResponse?> getUserProfile({bool? useLocal = false}) async {
+  Future<ProfileResponse?> getUserProfile({bool useLocal = false}) async {
     try {
-
-      if(useLocal!){
+      if (useLocal) {
         currentUser.value = await _storageHelper.getUser();
-
-        if(currentUser.value != null) return currentUser.value;
+        if (currentUser.value != null) return currentUser.value;
       }
-
       isLoading(true);
-      var response = await _userRepo.userProfile();
+      final profile = await _userRepo.userProfile();   // already a ProfileResponse
       isLoading(false);
-
-      ProfileResponse profile = ProfileResponse.fromJson(response.body);
-      _storageHelper.setUser(profile);
-
+      currentUser.value = profile;                     // so "Hi, name" updates
+      await _storageHelper.setUser(profile);
       return profile;
-    } catch (e) {
+    }  catch (e) {
       isLoading(false);
       showSnackBar(title: "Error", message: e.toString());
       return null;

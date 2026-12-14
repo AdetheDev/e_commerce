@@ -613,6 +613,8 @@ const sections = [
     ['ISS-57', 'High', 'local_notification_service.dart:139', 'On Windows the app crashes at start-up: `initialize()` throws “Windows settings must be set when targeting Windows platform”, because only Android and iOS settings are given.', 'Fixed — CL-042'],
     ['ISS-58', 'Med', 'order_process_controller.dart, order_success_screen.dart:78', 'After placing an order, the back arrow on Order details and “Continue shopping” on the success screen do nothing: `offAllNamed` and `offNamed` removed every screen underneath.', 'Fixed — CL-043'],
     ['ISS-59', 'Med', 'cart_screen_controller.dart, order_controller.dart', 'Cart and orders are lost on every hot restart or app restart: they live only in memory, and `PreferencesHelper.saveCart()` was never called.', 'Fixed — CL-045'],
+    ['ISS-60', 'High', 'api_client.dart', 'The login token is never sent: the interceptor only sends the `token` field, which nothing sets, and the storage helper passed in is not kept. `/auth/me` returns 401 → “Your session has expired” on every launch, and the profile is never saved.', 'Fixed — CL-050'],
+    ['ISS-61', 'High', 'user_controller.dart:19-34', '`ProfileResponse().obs` is an `Rx<ProfileResponse>` that cannot hold null; assigning the null from `getUser()` crashes (“type \'Null\' is not a subtype of type \'ProfileResponse\'”). Also `fromJson(response.body)` used the IDE-generated `Null get body` and `currentUser` was never set from the network.', 'Fixed — CL-050'],
   ], [9, 7, 22, 48, 14]],
 
   // =========================================================================
@@ -693,6 +695,7 @@ const changeLogIntro = [
     ['CL-047', '14 Dec 2026', 'Edit (uncommitted)', 'Claude Code: Place order blocked until the delivery address is filled in', '—'],
     ['CL-048', '14 Dec 2026', 'Edit (uncommitted)', 'Claude Code: red badge on the Cart tab with the number of products in the cart', '—'],
     ['CL-049', '14 Dec 2026', 'Edit (uncommitted)', 'Continue shopping returns to Home on the Shop tab (developer also shortened processing to 2 s)', '—'],
+    ['CL-050', '14 Dec 2026', 'Edit (uncommitted)', 'Login token now sent with every request; profile no longer crashes when none is saved', 'Fixes ISS-60, ISS-61'],
   ], [10, 13, 15, 45, 17]],
 ];
 
@@ -2056,6 +2059,31 @@ const changeLog = [
       code('continue_shopping', 'The fix'),
       ['p', '**Why it works:** `changeTab(0)` selects the Shop tab on the existing Home. `Get.until` closes screens one at a time until it reaches the screen whose route name is `/home`, so it works whether the user is coming straight from the success screen or after viewing order details, and it never creates a second Home.'],
       ['p', 'Also (developer): the order-processing wait in `order_process_controller.dart` was shortened from 5 seconds to 2.'],
+    ],
+  },
+
+  {
+    id: 'CL-050',
+    title: 'Login token sent with every request; profile null crash fixed',
+    date: '14 Dec 2026',
+    author: 'Claude Code (getUserProfile body applied by the developer)',
+    commit: 'not committed',
+    type: 'Edit',
+    files: ['lib/data/api/api_client.dart', 'lib/modules/auth/signin/controllers/user_controller.dart'],
+    status: 'Done. Fixes ISS-60 and ISS-61. `flutter analyze`: no errors in lib/. Log out and in once to save a fresh profile. Not yet tried on a device.',
+    sections: [
+      ['p', '**Symptom:** on opening Home, two error toasts: “type \'Null\' is not a subtype of type \'ProfileResponse\' of \'val\'” and “Your session has expired. Please log in again.”'],
+      ['h3', 'Why the session message appeared (ISS-60)'],
+      ['p', 'Sign-in saves the token in secure storage, but `ApiClient` never read it. Its interceptor only sent a `token` field that nothing in the app ever set, and the `storageHelper` passed to its constructor was thrown away. So `/auth/me` was always called without an `Authorization` header and the server answered 401, which `api_exceptions.dart` words as “session has expired”. It was not a real expiry.'],
+      ['h3', 'Why the Null error appeared (ISS-61)'],
+      ['p', '`Rx<ProfileResponse?> currentUser = ProfileResponse().obs;` looks nullable, but `.obs` on a `ProfileResponse` creates an `Rx<ProfileResponse>`, which cannot hold null; the declared type only hides that. Because of ISS-60 the profile was never saved, so `getUser()` returned null and assigning it crashed.'],
+      code('token_profile_fix', 'The fix'),
+      ['bullets', [
+        '**ApiClient** keeps the storage helper and reads the token from it before every request (the interceptor became `async`, which Dio allows). The unused `token` field was removed.',
+        '**UserController** uses `Rxn<ProfileResponse>()`, GetX’s observable that may be null, so “no profile saved yet” is a normal state instead of a crash. The header already uses `currentUser?.firstName`, so it copes with null.',
+        '**getUserProfile** (applied by the developer) uses the `ProfileResponse` the repository already returns, instead of `fromJson(response.body)`, which read the IDE-generated `Null get body` getter and would have crashed; it also sets `currentUser`, so “Hi, name” appears after login.',
+      ]],
+      ['warn', 'DummyJSON tokens do expire (about 60 minutes by default). A real expiry will still show the session message; a later step could send the user to sign-in on 401 or use the refresh token (`/auth/refresh`). `Null get body => null;` is still in profile_response.dart but nothing uses it any more, so it can be deleted.'],
     ],
   },
 
