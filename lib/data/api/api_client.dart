@@ -1,7 +1,7 @@
-import 'package:dio/dio.dart';
-import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
 import 'package:flutter/foundation.dart';
+import 'package:dio/dio.dart';
 
+import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
 import 'api_exceptions.dart';
 
 class ApiConfig {
@@ -33,7 +33,7 @@ class ApiClient {
         },
       ),
       // Logs requests/responses in debug builds only.
-      if (kDebugMode) LogInterceptor(requestBody: true, responseBody: true),
+      if (kDebugMode) LogInterceptor(requestBody: true, responseBody: true), //optional
     ]);
   }
 

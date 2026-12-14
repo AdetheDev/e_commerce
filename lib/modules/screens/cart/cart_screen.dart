@@ -266,13 +266,16 @@ class _EmptyState extends StatelessWidget {
           child: Center(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              //mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 const Icon(Icons.shopping_cart, size: 72, color: AppColors.primary),
                 const SizedBox(height: 16),
                 Text('No items yet', style: theme.textTheme.titleLarge),
                 const SizedBox(height: 8),
-                const Text('When you add items to your cart, they will appear here.',
+                const Text('When you add items to your cart,',
                     style: TextStyle(color: AppColors.subtitle)),
+                const Text('they will appear here.',
+                    style: TextStyle(color: AppColors.subtitle))
               ],
             ),
           ),
