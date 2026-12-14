@@ -4,12 +4,16 @@ import 'package:get/get.dart';
 import 'package:e_commerce_2/routes/app_routes.dart';
 import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/widgets/custom_button.dart';
+import 'package:e_commerce_2/modules/screens/order/order_controller.dart';
+import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
 
 class OrderSuccessScreen extends StatelessWidget {
   const OrderSuccessScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final Order? order = Get.find<OrderController>().latest;
+    String money(double v) => '\$${v.toStringAsFixed(2)}';
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -51,12 +55,12 @@ class OrderSuccessScreen extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    _buildRow('Order ID', 'SE-51-48213'),
-                    _buildRow('Date', '02 Dec 2026, 12:34'),
-                    _buildRow('Items', '4'),
-                    _buildRow('Payment', 'Card'),
+                    _buildRow('Order ID', order?.id ?? '-'),
+                    _buildRow('Date', order?.dateTimeLabel ?? '-'),
+                    _buildRow('Items', '${order?.itemCount ?? 0}'),
+                    _buildRow('Payment', order?.paymentMethod ?? '-'),
                     const Divider(height: 20),
-                    _buildRow('Total paid', '\$48.06', isTotal: true),
+                    _buildRow('Total paid', money(order?.total ?? 0), isTotal: true),
                   ],
                 ),
               ),
@@ -72,7 +76,7 @@ class OrderSuccessScreen extends StatelessWidget {
             children: [
               CustomButton(
                 buttonText: 'View order',
-                onTap: () => Get.offNamed(Routes.orderDetails),
+                onTap: () => Get.toNamed(Routes.orderDetails, arguments: order),
               ),
               const SizedBox(height: 10),
               SizedBox(
@@ -82,7 +86,10 @@ class OrderSuccessScreen extends StatelessWidget {
                   style: OutlinedButton.styleFrom(
                     side: const BorderSide(color: AppColors.primary),
                   ),
-                  onPressed: () => Get.back(),
+                  onPressed: () {
+                    Get.find<HomeScreenController>().changeTab(0);
+                    Get.until((route) => route.settings.name == Routes.home);
+                  },
                   child: const Text(
                     'Continue shopping',
                     style: TextStyle(color: AppColors.primary, fontSize: 16),

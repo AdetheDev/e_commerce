@@ -19,7 +19,7 @@ class CartScreen extends GetView<CartScreenController> {
       appBar: AppBar(
         title: Obx(
           () => Text(
-            'My Cart (${controller.count})',
+            'My Cart (${controller.items.length})', // number of tiles, not total quantity
             style: const TextStyle(
               color: AppColors.primary,
               fontSize: 20,

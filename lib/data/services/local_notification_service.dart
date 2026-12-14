@@ -37,6 +37,8 @@ class NotificationIds {
   static const progress = 5;
   static const scheduled = 6;
   static const repeating = 7;
+  static const addedToCart = 8;
+  static const orderPlaced = 9;
 }
 
 class LocalNotificationService {
@@ -97,10 +99,19 @@ class LocalNotificationService {
 
   NotificationResponse? _launchResponse;
 
+  // Notifications are only set up for Android and iOS. On Windows, web, etc.
+  // every method below does nothing, so the app still runs there.
+  bool get _supported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
+
   // ----------------------------------------------------------
   // SETUP: called once from main()
   // ----------------------------------------------------------
   Future<void> init() async {
+    if (!_supported) return;
+
     // Needed for scheduling (Lesson 6).
     tz.initializeTimeZones();
 
@@ -176,6 +187,7 @@ class LocalNotificationService {
   // Android 13+ and iOS both need the user to allow notifications.
   // ----------------------------------------------------------
   Future<bool> requestPermission() async {
+    if (!_supported) return false;
     if (Platform.isAndroid) {
       final granted = await _android?.requestNotificationsPermission();
       return granted ?? false;
@@ -227,6 +239,31 @@ class LocalNotificationService {
       'Hello 👋', // title
       'This is your first local notification!', // body
       _details(generalChannel), // how it looks
+    );
+  }
+
+  // ----------------------------------------------------------
+  // ShopEase: shown when a product is added to the cart.
+  // Same id every time, so a new one replaces the last instead of stacking.
+  // ----------------------------------------------------------
+  Future<void> showAddedToCart(String productTitle, int quantity) async {
+    if (!_supported) return;
+    await _plugin.show(
+      NotificationIds.addedToCart,
+      'Added to cart 🛒',
+      '$quantity × $productTitle is in your cart.',
+      _details(generalChannel),
+    );
+  }
+
+  // ShopEase: shown when the order success screen opens.
+  Future<void> showOrderPlaced(String orderId, String total) async {
+    if (!_supported) return;
+    await _plugin.show(
+      NotificationIds.orderPlaced,
+      'Order placed ✅',
+      'Order #$orderId ($total) is confirmed. We\'ll let you know when it ships.',
+      _details(generalChannel),
     );
   }
 

@@ -3,13 +3,14 @@ import 'package:get/get.dart';
 
 import 'package:e_commerce_2/routes/app_routes.dart';
 import 'package:e_commerce_2/utils/colors.dart';
-import 'package:e_commerce_2/modules/screens/cart/models/cart_item.dart';
-import 'package:e_commerce_2/modules/screens/cart/cart_screen_controller.dart';
+import 'package:e_commerce_2/modules/screens/order/order_controller.dart';
 
 
-// Static list of orders until orders are saved after checkout.
-class OrdersScreen extends  GetView<CartScreenController> {
-  const OrdersScreen({super.key});
+// The cart (Pending) followed by placed orders (Approved).
+class OrdersScreen extends  StatelessWidget {
+  OrdersScreen({super.key});
+
+  final OrderController orderController = Get.find<OrderController>();
 
   @override
   Widget build(BuildContext context) {
@@ -25,72 +26,23 @@ class OrdersScreen extends  GetView<CartScreenController> {
         ),
       ),
       body: Obx(() {
-        if (controller.items.isEmpty) return _EmptyState();
-        ListView(
+        // Reads the cart and the orders, so it rebuilds when either changes.
+        final all = orderController.allOrders;
+        if (all.isEmpty) return const _EmptyState();
+        return ListView.builder(
           padding: const EdgeInsets.all(20),
-          children: [
-            // 1. Items currently in the cart (only when there are some)
-
-            _buildOrderCard(
-              orderId: 'SE-51-48213',
-              date: '02 Dec 2026',
-              status: 'Processing',
-              statusColor: AppColors.processing,
-              statusBg: AppColors.processingBg,
-              thumbs: const [
-                'https://cdn.dummyjson.com/product-images/beauty/essence-mascara-lash-princess/thumbnail.webp',
-                'https://cdn.dummyjson.com/product-images/beauty/red-lipstick/thumbnail.webp',
-                'https://cdn.dummyjson.com/product-images/beauty/powder-canister/thumbnail.webp',
-              ],
-              items: 4,
-              total: '\$48.06',
-            ),
-            _buildOrderCard(
-              orderId: 'DJ-12',
-              date: '18 Nov 2026',
-              status: 'Shipped',
-              statusColor: AppColors.shipped,
-              statusBg: AppColors.shippedBg,
-              thumbs: const [
-                'https://cdn.dummyjson.com/product-images/fragrances/calvin-klein-ck-one/thumbnail.webp',
-                'https://cdn.dummyjson.com/product-images/fragrances/chanel-coco-noir-eau-de/thumbnail.webp',
-              ],
-              items: 3,
-              total: '\$124.50',
-            ),
-            _buildOrderCard(
-              orderId: 'DJ-7',
-              date: '09 Nov 2026',
-              status: 'Delivered',
-              statusColor: AppColors.success,
-              statusBg: AppColors.successBg,
-              thumbs: const [
-                'https://cdn.dummyjson.com/product-images/fragrances/gucci-bloom-eau-de/thumbnail.webp',
-                'https://cdn.dummyjson.com/product-images/beauty/eyeshadow-palette-with-mirror/thumbnail.webp',
-                'https://cdn.dummyjson.com/product-images/beauty/red-nail-polish/thumbnail.webp',
-                'https://cdn.dummyjson.com/product-images/fragrances/dolce-shine-eau-de/thumbnail.webp',
-              ],
-              items: 6,
-              total: '\$389.20',
-            ),
-          ],
+          itemCount: all.length,
+          itemBuilder: (context, index) => _buildOrderCard(all[index]),
         );
-      })
+      }),
     );
   }
+  }
 
-  Widget _buildOrderCard({
-    required String orderId,
-    required String date,
-    required String status,
-    required Color statusColor,
-    required Color statusBg,
-    required List<String> thumbs,  //calls thumbnail images
-    required int items,
-    required String total,
-  }) {
+  Widget _buildOrderCard(Order order) {
     return GestureDetector(
-      onTap: () => Get.toNamed(Routes.orderDetails),
+      // passes this order to the details screen
+      onTap: () => Get.toNamed(Routes.orderDetails, arguments: order),
       child: Container(
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
@@ -110,26 +62,31 @@ class OrdersScreen extends  GetView<CartScreenController> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Order #$orderId',
+                        order.title,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
                           color: AppColors.primary,
                         ),
                       ),
-                      Text(date, style: const TextStyle(fontSize: 13, color: AppColors.subtitle)),
+                      Text(order.dateLabel,
+                          style: const TextStyle(fontSize: 13, color: AppColors.subtitle)),
                     ],
                   ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: statusBg,
+                    // green when approved, amber while pending
+                    color: order.isApproved ? AppColors.successBg : AppColors.processingBg,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    status,
-                    style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.w600),
+                    order.status,
+                    style: TextStyle(
+                        color: order.isApproved ? AppColors.success : AppColors.processing,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -137,12 +94,12 @@ class OrdersScreen extends  GetView<CartScreenController> {
             const SizedBox(height: 12),
             Row(
               children: [
-                for (final url in thumbs)  // for loop that renders the thumbnail images after being called
+                for (final url in order.thumbnails)
                   Container(
                     width: 44,
                     height: 44,
                     margin: const EdgeInsets.only(right: 8),
-                    clipBehavior: Clip.antiAlias,          // cuts the image to the rounded corners
+                    clipBehavior: Clip.antiAlias, // cuts the image to the rounded corners
                     decoration: BoxDecoration(
                       color: AppColors.productBg,
                       borderRadius: BorderRadius.circular(10),
@@ -160,10 +117,11 @@ class OrdersScreen extends  GetView<CartScreenController> {
             const Divider(height: 24),
             Row(
               children: [
-                Text('$items items', style: const TextStyle(color: AppColors.subtitle)),
+                Text('${order.itemCount} items',
+                    style: const TextStyle(color: AppColors.subtitle)),
                 const Spacer(),
                 Text(
-                  total,
+                  '\$${order.total.toStringAsFixed(2)}',
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -179,7 +137,6 @@ class OrdersScreen extends  GetView<CartScreenController> {
       ),
     );
   }
-}
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState();
@@ -213,30 +170,3 @@ class _EmptyState extends StatelessWidget {
   }
 }
 
-Widget _buildPendingItem(CartItem item) {
-  return ListTile(
-    contentPadding: EdgeInsets.zero,
-    leading: Container(
-      width: 44,
-      height: 44,
-      clipBehavior: Clip.antiAlias,          // cuts the image to the rounded corners
-      decoration: BoxDecoration(
-        color: AppColors.productBg,
-        borderRadius: BorderRadius.circular(10),
-      ),
-      child: item.thumbnail == null
-          ? const Icon(Icons.image_outlined, size: 18, color: AppColors.primary)
-          : Image.network(
-        item.thumbnail!,
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) =>
-        const Icon(Icons.image_outlined, size: 18, color: AppColors.primary),
-      ),
-    ),
-    title: Text(item.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-    subtitle: Text('\$${item.total.toStringAsFixed(2)}',
-        style: const TextStyle(color: AppColors.subtitle)),
-    trailing: Text('x${item.quantity.value}',
-        style: const TextStyle(fontWeight: FontWeight.w600)),
-  );
-}

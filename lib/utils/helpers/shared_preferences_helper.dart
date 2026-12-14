@@ -13,7 +13,8 @@ class PreferencesHelper {
   static const String cartKey = 'cart_items';
   static const String productsCacheKey = 'cache_products';
   static const String categoriesCacheKey = 'cache_categories';
-  static const Set<String> _allKeys = {cartKey, productsCacheKey, categoriesCacheKey};
+  static const String ordersKey = 'orders';
+  static const Set<String> _allKeys = {cartKey, ordersKey, productsCacheKey, categoriesCacheKey};
 
   /// Call once in main() before runApp.
   static Future<PreferencesHelper> create() async {
@@ -34,6 +35,16 @@ class PreferencesHelper {
       _prefs.setString(cartKey, jsonEncode(items));
 
   Future<void> clearCart() => _prefs.remove(cartKey);
+
+  // ---------------- orders ----------------
+  List<Map<String, dynamic>> readOrders() {
+    final raw = _prefs.getString(ordersKey);
+    if (raw == null) return [];
+    return (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+  }
+
+  Future<void> saveOrders(List<Map<String, dynamic>> orders) =>
+      _prefs.setString(ordersKey, jsonEncode(orders));
 
   // ---------------- cache with a timestamp ----------------
   Future<void> writeCache(String key, Object? json) => _prefs.setString(

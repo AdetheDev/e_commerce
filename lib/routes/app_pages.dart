@@ -1,3 +1,4 @@
+import 'package:e_commerce_2/modules/order_process/order_process_binding.dart';
 import 'package:get/get.dart';
 
 import 'package:e_commerce_2/routes/app_routes.dart';
@@ -15,6 +16,7 @@ import 'package:e_commerce_2/modules/screens/product_details_screen.dart';
 import 'package:e_commerce_2/modules/screens/checkout_screen.dart';
 import 'package:e_commerce_2/modules/screens/order/order_success_screen.dart';
 import 'package:e_commerce_2/modules/screens/order/order_details_screen.dart';
+import '../modules/order_process/order_process_screen.dart';
 
 abstract class AppPages {
   static const initial = Routes.splash;
@@ -59,6 +61,11 @@ abstract class AppPages {
     GetPage(
       name: Routes.orderDetails,
       page: () => const OrderDetailsScreen(),
+    ),
+    GetPage(
+      name: Routes.orderProcess,
+      page: () => const OrderProcessScreen(),
+      binding: OrderProcessBinding(),
     ),
   ];
 }

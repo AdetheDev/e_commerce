@@ -18,15 +18,43 @@ import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
 import 'package:e_commerce_2/modules/home/controllers/home_screen_controller.dart';
 import 'package:e_commerce_2/modules/screens/profile_screen.dart';
 import 'package:e_commerce_2/modules/screens/cart/cart_screen.dart';
+import 'package:e_commerce_2/modules/screens/cart/cart_screen_controller.dart';
 import 'package:e_commerce_2/modules/screens/order/orders_screen.dart';
 import 'package:e_commerce_2/routes/app_routes.dart';
 
-const List<TabItem> _navItems = [
-  TabItem(icon: Icons.storefront_outlined, title: 'Shop'),
-  TabItem(icon: Icons.shopping_cart_outlined, title: 'Cart'),
-  TabItem(icon: Icons.receipt_long_outlined, title: 'Orders'),
-  TabItem(icon: Icons.person_outline, title: 'Profile'),
+List<TabItem> _navItems(int cartCount) => [
+  const TabItem(icon: Icons.storefront_outlined, title: 'Shop'),
+  TabItem(
+    icon: Icons.shopping_cart_outlined,
+    title: 'Cart',
+    // count = the badge the bar draws on the icon's top-right corner.
+    // null when the cart is empty, so no badge is shown.
+    count: cartCount == 0 ? null : _cartBadge(cartCount),
+  ),
+  const TabItem(icon: Icons.receipt_long_outlined, title: 'Orders'),
+  const TabItem(icon: Icons.person_outline, title: 'Profile'),
 ];
+
+// Small red circle with the number in the middle (18 px, the size the bar expects).
+Widget _cartBadge(int count) {
+  return Container(
+    width: 18,
+    height: 18,
+    alignment: Alignment.center,
+    decoration: const BoxDecoration(
+      color: AppColors.danger,
+      shape: BoxShape.circle,
+    ),
+    child: Text(
+      count > 9 ? '9+' : '$count',
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 10,
+        fontWeight: FontWeight.bold,
+      ),
+    ),
+  );
+}
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -42,6 +70,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final ProductListController _productListController = Get.put(ProductListController());
   final CategoryController _categoryController = Get.put(CategoryController());
   final HomeScreenController controller = Get.put(HomeScreenController());
+  final CartScreenController _cartController = Get.find<CartScreenController>();
   late final double price = product?.price?.toDouble() ?? 9.99;
   var searchController = TextEditingController();
 
@@ -150,7 +179,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final List<Widget> pages = [
         SingleChildScrollView(child: _buildHomeTab(currentUser)),
         const CartScreen(),
-        const OrdersScreen(),
+        OrdersScreen(),
         const ProfileScreen(), //links the onTap button in home_screen to route to profile screen and display its contents
       ];
       return Scaffold(
@@ -159,7 +188,9 @@ class _HomeScreenState extends State<HomeScreen> {
           children: pages,
         ),
         bottomNavigationBar: BottomBarDefault(
-          items: _navItems,
+          // Reading items.length inside this Obx makes the bar rebuild
+          // (and the badge update) whenever a product is added or removed.
+          items: _navItems(_cartController.items.length),
           backgroundColor: Colors.white,
           color: AppColors.text,
           colorSelected: AppColors.inkDark,

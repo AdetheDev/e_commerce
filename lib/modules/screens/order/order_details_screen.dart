@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import 'package:e_commerce_2/utils/colors.dart';
+import 'package:e_commerce_2/modules/screens/order/order_controller.dart';
 
 
 class OrderDetailsScreen extends StatelessWidget {
@@ -9,15 +10,31 @@ class OrderDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The order tapped in the Orders tab or on the success screen.
+    // Falls back to the newest order if nothing was passed.
+    final Order? order = Get.arguments ?? Get.find<OrderController>().latest;
+    if (order == null) {
+      return Scaffold(
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back_ios),
+            onPressed: () => Get.back(),
+          ),
+        ),
+        body: const Center(child: Text('No order selected')),
+      );
+    }
+    String money(double v) => '\$${v.toStringAsFixed(2)}';
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios),
           onPressed: () => Get.back(),
         ),
-        title: const Text(
-          'Order #SE-51-48213',
-          style: TextStyle(
+        title: Text(
+          order.title,
+          style: const TextStyle(
             color: AppColors.primary,
             fontSize: 20,
             fontWeight: FontWeight.bold,
@@ -27,19 +44,22 @@ class OrderDetailsScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
+          // Date + status
           Container(
             padding: const EdgeInsets.all(16),
             decoration: _cardDecoration(),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Placed on', style: TextStyle(fontSize: 12, color: AppColors.subtitle)),
+                      const Text('Placed on',
+                          style: TextStyle(fontSize: 12, color: AppColors.subtitle)),
                       Text(
-                        '02 Dec 2026, 12:34',
-                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primary),
+                        order.dateTimeLabel,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.bold, color: AppColors.primary),
                       ),
                     ],
                   ),
@@ -47,13 +67,13 @@ class OrderDetailsScreen extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AppColors.processingBg,
+                    color: order.isApproved ? AppColors.successBg : AppColors.processingBg,
                     borderRadius: BorderRadius.circular(20),
                   ),
-                  child: const Text(
-                    'Processing',
+                  child: Text(
+                    order.status,
                     style: TextStyle(
-                      color: AppColors.processing,
+                      color: order.isApproved ? AppColors.success : AppColors.processing,
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
                     ),
@@ -62,73 +82,81 @@ class OrderDetailsScreen extends StatelessWidget {
               ],
             ),
           ),
-          _buildSectionTitle('Items (4)'),
+
+          // The products that were in the cart
+          _buildSectionTitle('Items (${order.itemCount})'),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             decoration: _cardDecoration(),
             child: Column(
               children: [
-                _buildItem('Essence Mascara Lash Princess', 2, 9.99, AppColors.thumbPink),
-                const Divider(height: 1),
-                _buildItem('Red Lipstick', 1, 12.99, AppColors.thumbRose),
-                const Divider(height: 1),
-                _buildItem('Powder Canister', 1, 14.99, AppColors.thumbSand),
+                for (final item in order.items)
+                  _buildItem(item.title, item.quantity.value, item.price, item.thumbnail),
               ],
             ),
           ),
+
+          // Address typed at checkout + payment method chosen
           _buildSectionTitle('Delivery & payment'),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: _cardDecoration(),
-            child: const Column(
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(Icons.location_on_outlined, color: AppColors.primary),
-                    SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        'Emily Johnson\n12 Admiralty Way, Lekki, Lagos\n0803 000 0000',
-                        style: TextStyle(color: AppColors.primary, height: 1.5),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 12),
-                Row(
-                  children: [
-                    Icon(Icons.credit_card, color: AppColors.primary),
-                    SizedBox(width: 12),
-                    Text('Card', style: TextStyle(color: AppColors.primary)),
-                  ],
-                ),
-              ],
-            ),
-          ),
-          _buildSectionTitle('Payment summary'),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: _cardDecoration(),
             child: Column(
               children: [
-                _buildSummaryRow('Subtotal', '\$47.96'),
-                _buildSummaryRow('Discount', '-\$4.89', valueColor: AppColors.sale),
-                _buildSummaryRow('Shipping', '\$4.99'),
-                const Divider(height: 20),
-                const Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'Total',
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primary),
-                    ),
-                    Text(
-                      '\$48.06',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                    const Icon(Icons.location_on_outlined, color: AppColors.primary),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        order.address.isEmpty ? 'No address entered' : order.address,
+                        style: const TextStyle(color: AppColors.primary, height: 1.5),
+                      ),
                     ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(Icons.credit_card, color: AppColors.primary),
+                    const SizedBox(width: 12),
+                    Text(order.paymentMethod,
+                        style: const TextStyle(color: AppColors.primary)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+
+          // Money
+          _buildSectionTitle('Payment summary'),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: _cardDecoration(),
+            child: Column(
+                children: [
+                _buildSummaryRow('Subtotal', money(order.subtotal)),
+            _buildSummaryRow('Discount', '-${money(order.discount)}',
+                valueColor: AppColors.sale),
+            _buildSummaryRow(
+                'Shipping', order.shipping == 0 ? 'Free' : money(order.shipping)),
+            const Divider(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Total',
+                  style: TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.bold, color: AppColors.primary),
+                ),
+                Text(
+                  money(order.total),
+                  style: const TextStyle(
+                      fontSize: 18, fontWeight: FontWeight.bold, color: AppColors.primary),
+                ),
+                ],
+              ),
               ],
             ),
           ),
@@ -159,7 +187,7 @@ class OrderDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildItem(String title, int qty, double price, Color color) {
+  Widget _buildItem(String title, int qty, double price, String? thumbnail) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -167,12 +195,21 @@ class OrderDetailsScreen extends StatelessWidget {
           Container(
             width: 52,
             height: 52,
+            clipBehavior: Clip.antiAlias,          // cuts the image to the rounded corners
             decoration: BoxDecoration(
-              color: color,
+              color: AppColors.productBg,
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.image_outlined, size: 20, color: AppColors.primary),
+            child: thumbnail == null
+                ? const Icon(Icons.image_outlined, size: 20, color: AppColors.primary)
+                : Image.network(
+              thumbnail,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) =>
+              const Icon(Icons.image_outlined, size: 20, color: AppColors.primary),
+            ),
           ),
+
           const SizedBox(width: 12),
           Expanded(
             child: Column(

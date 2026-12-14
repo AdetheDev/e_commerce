@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:toastification/toastification.dart';
 
 import 'package:e_commerce_2/routes/app_routes.dart';
 import 'package:e_commerce_2/utils/colors.dart';
 import 'package:e_commerce_2/widgets/custom_button.dart';
 import 'package:e_commerce_2/modules/screens/cart/cart_screen_controller.dart';
+import 'package:e_commerce_2/utils/helpers/helper_function.dart';
+import 'order/order_controller.dart';
 
-// Static screen: the address is pre-filled and "Card" is always selected.
 class CheckoutScreen extends StatelessWidget {
   const CheckoutScreen ({super.key});
 
@@ -37,14 +39,19 @@ class CheckoutScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: _cardDecoration(),
-            child: Column(
+            // Form groups the four fields so they can be validated together.
+            child: Form(
+              key: controller.addressFormKey,
+              child: Column(
               children: [
                 _buildTextField(
+                  controller: controller.nameController,
                   hintText: 'Full name',
                   prefixIcon: Icons.person_outline,
                 ),
                 const SizedBox(height: 12),
                 _buildTextField(
+                  controller: controller.streetController,
                   hintText: 'Street address',
                   prefixIcon: Icons.location_on_outlined,
                 ),
@@ -53,6 +60,7 @@ class CheckoutScreen extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _buildTextField(
+                        controller: controller.cityController,
                         hintText: 'City',
                         prefixIcon: Icons.location_city_outlined,
                       ),
@@ -60,6 +68,7 @@ class CheckoutScreen extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: _buildTextField(
+                        controller: controller.phoneController,
                         hintText: 'Phone',
                         prefixIcon: Icons.phone_outlined,
                         keyboardType: TextInputType.phone,
@@ -68,6 +77,7 @@ class CheckoutScreen extends StatelessWidget {
                   ],
                 ),
               ],
+              ),
             ),
           ),
           const SizedBox(height: 20),
@@ -146,7 +156,21 @@ class CheckoutScreen extends StatelessWidget {
                       const SizedBox(height: 14),
                       CustomButton(
                         buttonText: 'Place order · ${_money(controller.total)}',
-                        onTap: () => Get.offNamed(Routes.orderSuccess),
+                        onTap: () {
+                          if (controller.items.isEmpty) return;           // nothing to order
+                          // validate() runs every field's validator and shows the
+                          // red messages; it returns false if any field is empty.
+                          if (!controller.addressFormKey.currentState!.validate()) {
+                            showSnackBar(
+                              title: 'Delivery address missing',
+                              message: 'Please fill in your delivery address to place the order.',
+                              type: ToastificationType.error,
+                            );
+                            return;                                       // stay on checkout
+                          }
+                          Get.find<OrderController>().placeOrder(controller);
+                          Get.offNamed(Routes.orderProcess);
+                        },
                       ),
                     ],
                   ),
@@ -204,6 +228,7 @@ class CheckoutScreen extends StatelessWidget {
   }
 
   Widget _buildTextField({
+    TextEditingController? controller,
     required String hintText,
     required IconData prefixIcon,
     TextInputType keyboardType = TextInputType.text,
@@ -213,10 +238,13 @@ class CheckoutScreen extends StatelessWidget {
     String? Function(String?)? validator,
   }) {
     return TextFormField(
+      controller: controller,
       keyboardType: keyboardType,
       textCapitalization: textCapitalization,
       obscureText: obscureText,
-      validator: validator,
+      // Every field is required unless a different validator is passed in.
+      validator: validator ??
+          (value) => (value == null || value.trim().isEmpty) ? '$hintText is required' : null,
       decoration: InputDecoration(
         hintText: hintText,
         prefixIcon: Icon(prefixIcon,

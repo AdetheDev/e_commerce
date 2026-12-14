@@ -8,5 +8,5 @@ abstract class Routes {
   static const checkout = '/checkout';
   static const orderSuccess = '/orderSuccess';
   static const orderDetails = '/orderDetails';
-  //static const settings = '/settings';
+  static const orderProcess = '/orderProcess';
 }

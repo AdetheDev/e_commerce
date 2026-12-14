@@ -12,6 +12,9 @@ import 'package:e_commerce_2/utils/helpers/local_storage_helper.dart';
 import 'package:e_commerce_2/modules/auth/signin/controllers/user_controller.dart';
 import 'data/repository/user_repository.dart';
 import 'package:e_commerce_2/data/services/local_notification_service.dart';
+//import 'modules/order_process/order_process_controller.dart';
+import 'modules/screens/order/order_controller.dart';
+import 'modules/splash/splash_screen_controller.dart';
 
 
 
@@ -20,6 +23,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   await GetStorage.init();
+
+  // Set up local notifications (channels, icon) and ask permission once.
+  await LocalNotificationService.instance.init();
+  LocalNotificationService.instance.requestPermission();
+
   final prefs = await SharedPreferences.getInstance();
 
   //Register app wide local dependencies
@@ -39,6 +47,9 @@ Future<void> main() async {
   );
   Get.put<UserController>(UserController(), permanent: true);
   Get.put<SharedPreferences>(prefs, permanent: true);
+  Get.put<OrderController>(OrderController(), permanent: true);
+  Get.put<SplashScreenController>(SplashScreenController(), permanent: true);
+  //Get.put<OrderProcessController>(OrderProcessController(), permanent: true);
 
 
   runApp(e_CommerceApp(

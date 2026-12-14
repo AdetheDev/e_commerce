@@ -3734,3 +3734,298 @@ class CartScreenController extends GetxController {
  
  // Static list of orders until orders are saved after checkout.
  class OrdersScreen extends StatelessWidget {
+
+===== notif_service_methods =====
+// local_notification_service.dart — two new ids and two new methods
+class NotificationIds {
+  ...
+  static const addedToCart = 8;
+  static const orderPlaced = 9;
+}
+
+Future<void> showAddedToCart(String productTitle, int quantity) async {
+  await _plugin.show(
+    NotificationIds.addedToCart,
+    'Added to cart 🛒',
+    '$quantity × $productTitle is in your cart.',
+    _details(generalChannel),
+  );
+}
+
+Future<void> showOrderPlaced(String orderId, String total) async {
+  await _plugin.show(
+    NotificationIds.orderPlaced,
+    'Order placed ✅',
+    'Order #$orderId ($total) is confirmed. We\'ll let you know when it ships.',
+    _details(generalChannel),
+  );
+}
+
+===== notif_main =====
+// main.dart
+import 'package:e_commerce_2/data/services/local_notification_service.dart';
+
+await GetStorage.init();
+
+// Set up local notifications (channels, icon) and ask permission once.
+await LocalNotificationService.instance.init();
+LocalNotificationService.instance.requestPermission();
+
+// AndroidManifest.xml
+<uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+
+===== notif_triggers =====
+// cart_screen_controller.dart — addToCart()
+LocalNotificationService.instance
+    .showAddedToCart(product.title ?? 'Product', quantity);
+
+// order_process_controller.dart — just before the success screen opens
+void _finishProcessing() async {
+  await Future.delayed(const Duration(seconds: 5));
+  final order = Get.find<OrderController>().latest;
+  if (order != null) {
+    LocalNotificationService.instance
+        .showOrderPlaced(order.id, '\$${order.total.toStringAsFixed(2)}');
+  }
+  Get.offAllNamed(Routes.orderSuccess);
+}
+
+===== order_errors_fix =====
+// cart_item.dart — BEFORE: order fields had been added to CartItem
+CartItem({
+  required this.title, required this.price, this.color, this.thumbnail,
+  int quantity = 1,
+  required String paymentMethod,   // removed
+  required String address,         // removed
+  required double subtotal,        // removed
+  required double discount,        // removed
+  required double shipping,        // removed
+}) : quantity = quantity.obs;
+
+// cart_screen_controller.dart — ADDED (order_controller.dart asked for it)
+String get deliveryAddress => [
+      nameController.text, streetController.text,
+      cityController.text, phoneController.text,
+    ].map((s) => s.trim()).where((s) => s.isNotEmpty).join(', ');
+
+// order_details_screen.dart
+// removed: final Order? order = Get.arguments ?? ...;   (field on a const widget)
+// before:  _buildItem(..., item.thumbnail as Color)
+// after:   _buildItem(..., item.thumbnail)
+// before:  Widget _buildItem(String title, int qty, double price, Color color)
+// after:   Widget _buildItem(String title, int qty, double price, String? thumbnail)
+// removed: a duplicated, unclosed  const Text('Total', style: TextStyle(  in the total row
+
+===== notif_platform_guard =====
+// local_notification_service.dart
+bool get _supported =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.iOS);
+
+Future<void> init() async {
+  if (!_supported) return;
+  ...
+}
+// the same "if (!_supported) return ..." line opens
+// requestPermission(), showAddedToCart() and showOrderPlaced()
+
+===== order_back_fix =====
+// order_process_controller.dart
+// before:
+Get.offAllNamed(Routes.orderSuccess);   // removes EVERY screen, Home included
+// after:
+Get.offNamed(Routes.orderSuccess);      // replaces only the processing screen
+
+// order_success_screen.dart — "View order" button
+// before:
+onTap: () => Get.offNamed(Routes.orderDetails, arguments: order),  // removes the success screen
+// after:
+onTap: () => Get.toNamed(Routes.orderDetails, arguments: order),   // pushes on top of it
+
+// Screen stack after placing an order and tapping "View order":
+// before:  [ Order details ]                               ← back has nowhere to go
+// after:   [ Home ] → [ Order success ] → [ Order details ] ← back works
+
+===== pending_approved =====
+// order_controller.dart — Order
+this.status = 'Approved',            // was 'Processing'; placed orders are approved
+bool get isApproved => status == 'Approved';
+String get title => isApproved ? 'Order #$id' : 'Your cart';
+
+// order_controller.dart — OrderController
+// The cart shown as a "Pending" order, rebuilt from the live cart on every read.
+Order? get pendingOrder {
+  if (!Get.isRegistered<CartScreenController>()) return null;
+  final cart = Get.find<CartScreenController>();
+  if (cart.items.isEmpty) return null;
+  return Order(
+    id: 'Pending', placedAt: DateTime.now(), items: cart.items,
+    paymentMethod: cart.selectedPaymentMethod.value, address: cart.deliveryAddress,
+    subtotal: cart.subtotal, discount: cart.discount, shipping: cart.shipping,
+    total: cart.total, status: 'Pending',
+  );
+}
+
+List<Order> get allOrders {
+  final pending = pendingOrder;
+  return [?pending, ...orders];   // ?pending: added only if not null
+}
+
+// orders_screen.dart
+final all = orderController.allOrders;        // was orderController.orders
+...
+color: order.isApproved ? AppColors.successBg : AppColors.processingBg,   // chip colour
+
+===== persist_json =====
+// cart_item.dart
+Map<String, dynamic> toJson() => {
+      'title': title,
+      'price': price,
+      'thumbnail': thumbnail,
+      'quantity': quantity.value,
+    };
+
+factory CartItem.fromJson(Map<String, dynamic> json) => CartItem(
+      title: json['title'] as String,
+      price: (json['price'] as num).toDouble(),
+      thumbnail: json['thumbnail'] as String?,
+      quantity: json['quantity'] as int,
+    );
+
+// order_controller.dart — Order does the same; its items use CartItem.toJson,
+// and the date is saved as text:
+'placedAt': placedAt.toIso8601String(),          // save
+placedAt: DateTime.parse(json['placedAt'] as String),   // load
+
+===== persist_prefs =====
+// shared_preferences_helper.dart
+static const String ordersKey = 'orders';
+static const Set<String> _allKeys = {cartKey, ordersKey, productsCacheKey, categoriesCacheKey};
+
+List<Map<String, dynamic>> readOrders() {
+  final raw = _prefs.getString(ordersKey);
+  if (raw == null) return [];
+  return (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+}
+
+Future<void> saveOrders(List<Map<String, dynamic>> orders) =>
+    _prefs.setString(ordersKey, jsonEncode(orders));
+
+===== persist_controllers =====
+// cart_screen_controller.dart
+final PreferencesHelper _prefs = Get.find<PreferencesHelper>();
+
+@override
+void onInit() {
+  super.onInit();
+  items.assignAll([for (final json in _prefs.readCart()) CartItem.fromJson(json)]);
+}
+
+void _save() => _prefs.saveCart([for (final item in items) item.toJson()]);
+
+void increment(int index) {
+  items[index].quantity.value++;
+  _save();
+}
+// decrement, addToCart and removeAt also end with _save()
+
+void clear() {
+  items.clear();
+  _prefs.clearCart();
+}
+
+// order_controller.dart — OrderController
+@override
+void onInit() {
+  super.onInit();
+  orders.assignAll([for (final json in _prefs.readOrders()) Order.fromJson(json)]);
+}
+
+// in placeOrder():
+orders.insert(0, order);
+_prefs.saveOrders([for (final o in orders) o.toJson()]);
+cart.clear();     // was cart.items.clear(), which left the saved cart behind
+
+===== checkout_validation =====
+// cart_screen_controller.dart
+final addressFormKey = GlobalKey<FormState>();
+
+// checkout_screen.dart — the address card's Column is wrapped in a Form
+child: Form(
+  key: controller.addressFormKey,
+  child: Column( ...the four address fields... ),
+),
+
+// _buildTextField: every field is required unless another validator is passed
+validator: validator ??
+    (value) => (value == null || value.trim().isEmpty) ? '$hintText is required' : null,
+
+// Place order button
+onTap: () {
+  if (controller.items.isEmpty) return;
+  if (!controller.addressFormKey.currentState!.validate()) {
+    showSnackBar(
+      title: 'Delivery address missing',
+      message: 'Please fill in your delivery address to place the order.',
+      type: ToastificationType.error,
+    );
+    return;                                  // stay on checkout
+  }
+  Get.find<OrderController>().placeOrder(controller);
+  Get.offNamed(Routes.orderProcess);
+},
+
+===== cart_badge =====
+// home_screen.dart — BEFORE
+const List<TabItem> _navItems = [
+  TabItem(icon: Icons.storefront_outlined, title: 'Shop'),
+  TabItem(icon: Icons.shopping_cart_outlined, title: 'Cart'),
+  ...
+];
+
+// AFTER — a function, so the list can be rebuilt with the cart size
+List<TabItem> _navItems(int cartCount) => [
+  const TabItem(icon: Icons.storefront_outlined, title: 'Shop'),
+  TabItem(
+    icon: Icons.shopping_cart_outlined,
+    title: 'Cart',
+    count: cartCount == 0 ? null : _cartBadge(cartCount),
+  ),
+  const TabItem(icon: Icons.receipt_long_outlined, title: 'Orders'),
+  const TabItem(icon: Icons.person_outline, title: 'Profile'),
+];
+
+Widget _cartBadge(int count) {
+  return Container(
+    width: 18,
+    height: 18,
+    alignment: Alignment.center,
+    decoration: const BoxDecoration(color: AppColors.danger, shape: BoxShape.circle),
+    child: Text(count > 9 ? '9+' : '$count',
+        style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.bold)),
+  );
+}
+
+// in _HomeScreenState
+final CartScreenController _cartController = Get.find<CartScreenController>();
+
+// in build(), inside the existing Obx
+BottomBarDefault(
+  items: _navItems(_cartController.items.length),
+  ...
+)
+
+===== continue_shopping =====
+// order_success_screen.dart — "Continue shopping"
+// before (developer's attempt; does not compile: OutlinedButton has no onTap)
+onTap: () => Get.toNamed(Routes.home),
+
+// after
+onPressed: () {
+  // Home is still on the Cart tab (checkout was opened from it),
+  // so switch it to the Shop tab first...
+  Get.find<HomeScreenController>().changeTab(0);
+  // ...then close every screen above Home (success, details).
+  Get.until((route) => route.settings.name == Routes.home);
+},

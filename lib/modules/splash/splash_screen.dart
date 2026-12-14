@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:e_commerce_2/modules/splash/splash_screen_controller.dart';
 
+import 'package:e_commerce_2/modules/splash/splash_screen_controller.dart';
 import '../../utils/app_logo.dart';
 
 class SplashScreen extends GetView<SplashScreenController> {
